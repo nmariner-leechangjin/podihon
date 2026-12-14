@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>포디의 영어 퀘스트 · 태국 국제학교</title>
+<meta name="description" content="태국 국제학교 적응을 위한 포디의 영어 대화 퀘스트 — 그림 대화, 표현 짝맞추기, 상황 퀴즈, 국제학교 여권">
+<meta name="theme-color" content="#4EA8DE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="포디 영어퀘스트">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="locked">
+
+<!-- ================= 잠금 화면 (4자리 PIN) =================
+     한 번 열면 이 기기(브라우저)에 기억돼서 다시 묻지 않아요. -->
+<div class="lock" id="lock">
+  <div class="lock-card" id="lockCard">
+    <div class="lock-head">
+      <img class="lock-icon" src="assets/icon-192.png" alt="">
+      <h2 class="lock-title">포디의 영어 퀘스트</h2>
+      <p class="lock-sub">4자리 숫자를 눌러 열어요</p>
+      <div class="lock-dots" id="lockDots"><i></i><i></i><i></i><i></i></div>
+      <p class="lock-msg" id="lockMsg" role="status" aria-live="polite"></p>
+    </div>
+    <div class="lock-pad" id="lockPad">
+      <button class="lk" type="button" data-k="1">1</button>
+      <button class="lk" type="button" data-k="2">2</button>
+      <button class="lk" type="button" data-k="3">3</button>
+      <button class="lk" type="button" data-k="4">4</button>
+      <button class="lk" type="button" data-k="5">5</button>
+      <button class="lk" type="button" data-k="6">6</button>
+      <button class="lk" type="button" data-k="7">7</button>
+      <button class="lk" type="button" data-k="8">8</button>
+      <button class="lk" type="button" data-k="9">9</button>
+      <button class="lk ghost" type="button" tabindex="-1" aria-hidden="true">·</button>
+      <button class="lk" type="button" data-k="0">0</button>
+      <button class="lk del" type="button" data-k="del" aria-label="한 자리 지우기">⌫</button>
+    </div>
+  </div>
+</div>
+<script>
+/* 이미 열어 둔 기기면 잠금 화면을 건너뜁니다(깜빡임 방지) */
+(function () {
+  try {
+    if (localStorage.getItem('podi-unlocked-v1') === '1') {
+      document.getElementById('lock').hidden = true;
+      document.body.className = '';
+    }
+  } catch (e) { /* 저장소를 못 쓰면 잠금 화면을 그대로 둡니다 */ }
+})();
+</script>
+
+<div id="app">
+
+  <header class="topbar">
+    <button class="icon-btn back" id="btnBack" type="button" aria-label="뒤로" hidden>‹</button>
+    <div class="brand">
+      <img src="assets/icon-192.png" alt="" class="brand-icon">
+      <div class="brand-text">
+        <h1>포디의 영어 퀘스트</h1>
+        <p id="brandSub">태국 국제학교 · 1주차</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="chip" id="btnKo" type="button" aria-pressed="true" title="한글 뜻 보기">한글</button>
+      <button class="chip" id="btnSlow" type="button" aria-pressed="false" title="천천히 읽기">천천히</button>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- ================= HOME ================= -->
+    <section class="view" id="view-home">
+      <div class="hero">
+        <div class="hero-body">
+          <span class="hero-eyebrow" id="heroEyebrow">WEEK 1 · 첫날, 그리고 친구들</span>
+          <h2 class="hero-title" id="heroTitle">태국 국제학교 첫 주</h2>
+          <p class="hero-desc" id="heroDesc"></p>
+          <p class="hero-goal" id="heroGoal"></p>
+          <div class="hero-meter">
+            <div class="meter"><span id="heroBar"></span></div>
+            <span class="meter-label" id="heroMeter">0 / 5</span>
+          </div>
+        </div>
+        <div class="hero-stamp" id="heroStamp">
+          <span class="hero-stamp-ring"></span>
+          <span class="hero-stamp-text">STAMP<br>COLLECTOR</span>
+        </div>
+      </div>
+
+      <h3 class="sec-title">🎯 오늘의 3단계</h3>
+      <div class="today" id="todayCards"></div>
+
+      <h3 class="sec-title">🗺️ 그림 대화 퀘스트 <small>그림을 보고, 골라 말해요</small></h3>
+      <div class="stages" id="stageGrid"></div>
+
+      <h3 class="sec-title">🧩 표현 연습 <small>이번 주 24개 표현</small></h3>
+      <div class="mini-grid">
+        <button class="mini-card match" id="goMatch" type="button">
+          <span class="mini-emoji">🧩</span>
+          <span class="mini-name">표현 짝맞추기</span>
+          <span class="mini-sub" id="matchSub">영어 ↔ 한글 카드</span>
+        </button>
+        <button class="mini-card quiz" id="goQuiz" type="button">
+          <span class="mini-emoji">🎯</span>
+          <span class="mini-name">상황 퀴즈</span>
+          <span class="mini-sub" id="quizSub">이럴 땐 뭐라고?</span>
+        </button>
+        <button class="mini-card passport" id="goPassport" type="button">
+          <span class="mini-emoji">🛂</span>
+          <span class="mini-name">포디의 여권</span>
+          <span class="mini-sub" id="passportSub">모은 스탬프 0개</span>
+        </button>
+          <span class="mini-emoji">🛂</span>
+          <span class="mini-name">포디의 여권</span>
+          <span class="mini-sub" id="passportSub">모은 스탬프 0개</span>
+        </button>
+      </div>
+
+      <p class="foot-note">점수는 없어요. 스탬프만 쌓여요 🌱 · 만든 날 <span id="builtDate"></span></p>
+    </section>
+
+    <!-- ================= DIALOGUE ================= -->
+    <section class="view" id="view-dialogue" hidden>
+      <div class="dlg-layout">
+        <div class="dlg-media">
+          <img id="dlgImg" alt="">
+          <div class="dlg-scene">
+            <span class="dlg-place" id="dlgPlace"></span>
+            <p id="dlgScene"></p>
+          </div>
+        </div>
+        <div class="dlg-panel">
+          <div class="dlg-head">
+            <span class="dlg-title" id="dlgTitle">대화</span>
+            <div class="dots" id="dlgDots"></div>
+          </div>
+          <div class="dlg-log" id="dlgLog"></div>
+          <div class="dlg-actions" id="dlgActions"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= MATCH ================= -->
+    <section class="view" id="view-match" hidden>
+      <div class="game-head">
+        <div>
+          <h2 class="game-title">표현 짝맞추기</h2>
+          <p class="game-sub" id="matchInfo">1판 / 4 · 영어 카드와 한글 카드를 짝지어요</p>
+        </div>
+        <div class="game-score" id="matchScore">0 / 6</div>
+      </div>
+      <div class="match-board">
+        <div class="match-col" id="matchEn" aria-label="영어 카드"></div>
+        <div class="match-col" id="matchKo" aria-label="한글 카드"></div>
+      </div>
+      <div class="game-foot" id="matchFoot"></div>
+    </section>
+
+    <!-- ================= QUIZ ================= -->
+    <section class="view" id="view-quiz" hidden>
+      <div class="game-head">
+        <div>
+          <h2 class="game-title">상황 퀴즈</h2>
+          <p class="game-sub" id="quizInfo">1 / 10</p>
+        </div>
+        <div class="game-score" id="quizScore">0 / 10</div>
+      </div>
+      <div class="quiz-card">
+        <div class="quiz-situation" id="quizSituation"></div>
+        <p class="quiz-ask" id="quizAsk">뭐라고 말할까?</p>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="quiz-feedback" id="quizFeedback" hidden></div>
+      </div>
+      <div class="game-foot" id="quizFoot"></div>
+    </section>
+
+    <!-- ================= PASSPORT ================= -->
+    <section class="view" id="view-passport" hidden>
+      <div class="passport" id="passportRoot"></div>
+    </section>
+
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="celebrate" id="celebrate" hidden>
+  <div class="celebrate-card">
+    <div class="celebrate-stamp" id="celebrateStamp">STAMP</div>
+    <h2 id="celebrateTitle">스탬프 획득!</h2>
+    <p id="celebrateDesc"></p>
+    <div class="celebrate-actions" id="celebrateActions"></div>
+  </div>
+</div>
+
+<script src="weeks/index.js"></script>
+<script src="weeks/week1.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

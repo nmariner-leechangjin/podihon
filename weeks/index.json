@@ -1,0 +1,15 @@
+{
+  "current": "week1",
+  "weeks": [
+    {
+      "id": "week1",
+      "label": "1주차",
+      "title": "첫날, 그리고 친구들",
+      "titleEn": "First Day & New Friends",
+      "file": "weeks/week1.js",
+      "stages": 5,
+      "phrases": 24,
+      "quiz": 10
+    }
+  ]
+}
