@@ -30,7 +30,7 @@
 
   /* ---------------------------------------------------------- 저장소 */
   function defaultState() {
-    return { v: 1, settings: { ko: true, slow: false, auto: true }, days: [], weeks: {}, today: null };
+    return { v: 1, settings: { ko: true, slow: false, auto: true, mic: true }, days: [], weeks: {}, today: null };
   }
   var state = loadState();
 
@@ -113,6 +113,8 @@
   var synth = window.speechSynthesis || null;
   var voices = [];
   var bestVoice = null;
+  var speakGen = 0;          /* 말이 겹칠 때 예전 말의 콜백이 따라오지 않게 */
+  var speakFallback = null;
 
   function pickVoice() {
     if (!synth) return null;
@@ -136,8 +138,25 @@
     synth.onvoiceschanged = function () { bestVoice = pickVoice(); };
   }
 
-  function speak(text) {
-    if (!synth) { toast('이 브라우저에서는 소리 읽기를 쓸 수 없어요'); return; }
+  /* speak(text, onEnd) : 다 읽으면 onEnd를 부릅니다.
+     모바일 브라우저에서 onend가 안 오는 경우가 있어서 글자 수로 계산한 예비 타이머도 함께 겁니다. */
+  function speak(text, onEnd) {
+    var gen = ++speakGen;
+    var fired = false;
+    if (speakFallback) { clearTimeout(speakFallback); speakFallback = null; }
+    var finish = function () {
+      if (fired || gen !== speakGen) return;
+      fired = true;
+      if (speakFallback) { clearTimeout(speakFallback); speakFallback = null; }
+      if (typeof onEnd === 'function') { try { onEnd(); } catch (e) { /* 무시 */ } }
+    };
+    var wantCb = typeof onEnd === 'function';
+
+    if (!synth) {
+      toast('이 브라우저에서는 소리 읽기를 쓸 수 없어요');
+      if (wantCb) speakFallback = setTimeout(finish, 900);
+      return;
+    }
     try {
       synth.cancel();
       var u = new SpeechSynthesisUtterance(text);
@@ -146,8 +165,17 @@
       u.rate = state.settings.slow ? 0.68 : 0.93;
       u.pitch = 1.05;
       u.volume = 1;
+      u.onend = finish;
+      u.onerror = finish;
+      if (wantCb) {
+        var words = String(text).split(/\s+/).length;
+        var est = Math.min(16000, (words * 560) / u.rate + 900);
+        speakFallback = setTimeout(finish, est);
+      }
       synth.speak(u);
-    } catch (e) { /* 무시 */ }
+    } catch (e) {
+      if (wantCb) speakFallback = setTimeout(finish, 1000);
+    }
   }
 
   /* ---------------------------------------------------------- 효과음 */
@@ -171,6 +199,380 @@
   function sfxGood() { tone(784, 0.14, 'sine', 0.05); setTimeout(function () { tone(1046, 0.18, 'sine', 0.045); }, 110); }
   function sfxSoft() { tone(392, 0.16, 'triangle', 0.035); }
   function sfxStamp() { tone(523, 0.12, 'sine', 0.05); setTimeout(function () { tone(659, 0.12, 'sine', 0.05); }, 100); setTimeout(function () { tone(880, 0.22, 'sine', 0.05); }, 200); }
+
+  /* ============================================================
+     음성 인식 (Web Speech API)
+     - 말로 대답하면 알아듣고, 포디의 대답이 끝나면 다음 대화로 저절로 넘어갑니다.
+     - 마이크를 못 쓰는 브라우저에서는 예전처럼 보기(A·B·C)를 눌러서 진행합니다.
+     ============================================================ */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var MIC_KEY = 'podi-mic-ok-v1';
+
+  var voice = {
+    supported: !!SR,
+    rec: null,
+    listening: false,
+    armed: false,        /* 이 기기에서 마이크 권한을 한 번 얻었는지 */
+    want: false,         /* 지금 듣기를 원하는 상태인지 */
+    done: false,         /* 이번 듣기에서 결과를 받았는지 */
+    silent: 0,           /* 결과 없이 끝난 횟수 */
+    interim: '',
+    heard: '',
+    state: 'idle',       /* idle | listening | heard | wait */
+    timer: null
+  }; try { voice.armed = localStorage.getItem(MIC_KEY) === '1'; } catch (e) { /* 무시 */ }
+
+  var PODI_VARIANTS = {
+    podi: 1, cody: 1, fodi: 1, fody: 1, potty: 1, potti: 1, podee: 1, poddy: 1, podie: 1,
+    paddy: 1, poldi: 1, poty: 1, '4d': 1, '40': 1
+  };
+  var CONTRACT = [
+    [/\bi['\u2019]m\b/g, 'i am'], [/\bim\b/g, 'i am'],
+    [/\byou['\u2019]re\b/g, 'you are'], [/\bwe['\u2019]re\b/g, 'we are'], [/\bthey['\u2019]re\b/g, 'they are'],
+    [/\bit['\u2019]s\b/g, 'it is'], [/\bthat['\u2019]s\b/g, 'that is'], [/\bwhat['\u2019]s\b/g, 'what is'],
+    [/\bwhere['\u2019]s\b/g, 'where is'], [/\bwho['\u2019]s\b/g, 'who is'], [/\bhow['\u2019]s\b/g, 'how is'],
+    [/\bthere['\u2019]s\b/g, 'there is'], [/\blet['\u2019]s\b/g, 'let us'],
+    [/\bi['\u2019]ll\b/g, 'i will'], [/\bi['\u2019]ve\b/g, 'i have'], [/\bi['\u2019]d\b/g, 'i would'],
+    [/\bdo['\u2019]nt\b/g, 'do not'], [/\bdoes['\u2019]nt\b/g, 'does not'], [/\bdid['\u2019]nt\b/g, 'did not'],
+    [/\bcan['\u2019]t\b/g, 'can not'], [/\bcannot\b/g, 'can not'], [/\bwon['\u2019]t\b/g, 'will not'],
+    [/\bisn['\u2019]t\b/g, 'is not'], [/\baren['\u2019]t\b/g, 'are not'], [/\bwasn['\u2019]t\b/g, 'was not'],
+    [/\bcouldn['\u2019]t\b/g, 'could not'], [/\bwouldn['\u2019]t\b/g, 'would not'],
+    [/\bshouldn['\u2019]t\b/g, 'should not'], [/\bhaven['\u2019]t\b/g, 'have not'], [/\bhasn['\u2019]t\b/g, 'has not']
+  ];
+
+  function normalizeSpeech(s) {
+    var t = String(s == null ? '' : s).toLowerCase();
+    t = t.replace(/[\u2018\u2019\u2019`\u00b4]/g, "'");
+    t = t.replace(/\b4\s*d\b/g, 'podi');
+    t = t.replace(/[^a-z0-9'\s]/g, ' ');
+    for (var i = 0; i < CONTRACT.length; i++) t = t.replace(CONTRACT[i][0], CONTRACT[i][1]);
+    t = t.replace(/\s+/g, ' ').trim();
+    var toks = t ? t.split(' ') : [];
+    for (var j = 0; j < toks.length; j++) {
+      if (PODI_VARIANTS[toks[j]]) toks[j] = 'podi';
+      if (toks[j] === '9') toks[j] = 'nine';
+      if (toks[j] === '8') toks[j] = 'eight';
+      if (toks[j] === '4') toks[j] = 'four';
+      if (toks[j] === '10') toks[j] = 'ten';
+    }
+    return toks.join(' ');
+  }
+
+  function tokensOf(s) { var n = normalizeSpeech(s); return n ? n.split(' ') : []; }
+
+  /* 말한 문장과 보기 문장이 얼마나 겹치는지 (0~1) */
+  function matchScore(saidToks, target) {
+    var b = tokensOf(target);
+    if (!saidToks.length || !b.length) return 0;
+    var need = {}, i;
+    for (i = 0; i < b.length; i++) need[b[i]] = (need[b[i]] || 0) + 1;
+    var used = {}, hit = 0;
+    for (i = 0; i < saidToks.length; i++) {
+      var w = saidToks[i];
+      if (need[w] && (used[w] || 0) < need[w]) { hit++; used[w] = (used[w] || 0) + 1; }
+    }
+    var cover = hit / b.length;      /* 목표 문장을 얼마나 말했는지 */
+    var precis = hit / saidToks.length; /* 말한 것이 목표 안에 있었는지 */
+    var score = 0.55 * cover + 0.45 * precis;
+    if (hit === saidToks.length && saidToks.length >= 3) score += 0.1; /* 핵심만 짧게 말해도 통과 */
+    return Math.min(1, score);
+  }
+
+  /* heard 하나를 보기들과 견주어 판정: good / retry / unclear */
+  function judgeSpeech(text, turn) {
+    var said = tokensOf(text);
+    var good = null, goodScore = 0, best = null, bestScore = 0;
+    for (var i = 0; i < turn.choices.length; i++) {
+      var ch = turn.choices[i];
+      var s = matchScore(said, ch.en);
+      if (ch.good) { if (s >= goodScore) { goodScore = s; good = ch; } }
+      if (s >= bestScore) { bestScore = s; best = ch; }
+    }
+    if (good && goodScore >= 0.62) return { kind: 'good', choice: good, score: goodScore };
+    if (good && best === good && goodScore >= 0.55) return { kind: 'good', choice: good, score: goodScore };
+    if (best && !best.good && bestScore >= 0.5) return { kind: 'retry', choice: best, score: bestScore };
+    if (good && goodScore >= 0.4) return { kind: 'retry', choice: null, score: goodScore };
+    return { kind: 'unclear', choice: null, score: Math.max(goodScore, bestScore) };
+  }
+
+  function prettyHeard(text) {
+    var t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    if (!/[.!?]$/.test(t)) t += '.';
+    return t;
+  }
+
+  /* ---------- 음성 바 화면 ---------- */
+  function vEl() {
+    return {
+      bar: $('#voiceBar'), btn: $('#micBtn'), status: $('#voiceStatus'),
+      heard: $('#voiceHeard'), skip: $('#voiceSkip'), note: $('#voiceNote'), chip: $('#btnVoice')
+    };
+  }
+  function voiceOn() { return voice.supported && state.settings.mic !== false; }
+
+  function voiceStatusText() {
+    if (!voice.supported) return '이 브라우저는 말 알아듣기를 지원하지 않아요';
+    if (state.settings.mic === false) return '마이크가 꺼져 있어요 · 위 🎤 로 켜기';
+    if (voice.state === 'wait') return '포디가 말하고 있어요. 잠깐만 기다려요';
+    if (voice.listening) return voice.interim ? '듣는 중…' : '듣고 있어요. 영어로 말해 봐요';
+    if (voice.state === 'heard' && voice.heard) return '잘 들었어요';
+    return voice.armed ? '🎤 를 눌러서 말해요' : '🎤 를 눌러 주세요 (한 번만 허용하면 계속 들어요)';
+  }
+
+  function paintVoice() {
+    var e = vEl();
+    if (!e.bar) return;
+    var inDlg = !$('#view-dialogue').hidden && !!dlg.stage;
+    e.bar.hidden = !inDlg;
+    if (e.note) e.note.hidden = !inDlg;
+    if (e.chip) e.chip.setAttribute('aria-pressed', voiceOn() ? 'true' : 'false');
+    if (!inDlg) return;
+
+    e.bar.classList.toggle('is-listening', !!voice.listening);
+    e.bar.classList.toggle('is-heard', !voice.listening && !!voice.heard && voice.state === 'heard');
+    e.bar.classList.toggle('is-off', !voiceOn());
+    e.bar.classList.toggle('no-sr', !voice.supported);
+    if (e.status) e.status.textContent = voiceStatusText();
+    if (e.heard) e.heard.textContent = voice.listening ? voice.interim : (voice.state === 'heard' ? voice.heard : '');
+    if (e.btn) {
+      e.btn.setAttribute('aria-label', voice.listening ? '듣는 중 · 눌러서 멈추기' : '마이크로 말하기');
+    }
+    if (e.note) {
+      if (!voice.supported) {
+        e.note.hidden = false;
+        e.note.textContent = '마이크를 못 쓰는 브라우저예요. 보기(A·B·C)를 눌러서 그대로 이어가면 돼요.';
+      } else if (!voiceOn()) {
+        e.note.hidden = false;
+        e.note.textContent = '보기를 눌러서 이어가도 돼요. 위 🎤 를 누르면 다시 말로 대답할 수 있어요.';
+      } else {
+        e.note.hidden = true;
+        e.note.textContent = '';
+      }
+    }
+  }
+
+  function clearVoiceTimer() {
+    if (voice.timer) { clearTimeout(voice.timer); voice.timer = null; }
+  }
+
+  /* ---------- 인식기 ---------- */
+  function ensureRec() {
+    if (!SR) return null;
+    if (voice.rec) return voice.rec;
+    var rec = new SR();
+    rec.lang = 'en-US';
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 3;
+
+    rec.onstart = function () {
+      voice.listening = true;
+      voice.state = 'listening';
+      voice.interim = '';
+      voice.armed = true;
+      try { localStorage.setItem(MIC_KEY, '1'); } catch (e) { /* 무시 */ }
+      paintVoice();
+    };
+
+    rec.onresult = function (ev) {
+      var interim = '', fin = '';
+      for (var i = ev.resultIndex || 0; i < ev.results.length; i++) {
+        var res = ev.results[i];
+        var txt = res && res[0] ? res[0].transcript : '';
+        if (res.isFinal) fin += (fin ? ' ' : '') + txt;
+        else interim += (interim ? ' ' : '') + txt;
+      }
+      voice.interim = interim.trim();
+      paintVoice();
+      if (fin.trim()) {
+        voice.done = true;
+        voice.want = false;
+        voice.interim = '';
+        handleSpeech(fin);
+      }
+    };
+
+    rec.onerror = function (ev) {
+      var err = (ev && ev.error) || '';
+      voice.listening = false;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        voice.armed = false;
+        voice.want = false;
+        voice.state = 'idle';
+        paintVoice();   /* 상태 문구가 '눌러 주세요'로 바뀜 */
+        toast('🎤 를 눌러 마이크를 허용해 주세요');
+        return;
+      }
+      if (err === 'audio-capture') {
+        voice.want = false;
+        voice.state = 'idle';
+        paintVoice();
+        toast('마이크를 찾을 수 없어요. 기기 마이크를 확인해 주세요');
+        return;
+      }
+      if (err === 'network') {
+        voice.want = false;
+        voice.state = 'idle';
+        paintVoice();
+        toast('인터넷이 약해서 목소리를 못 알아들었어요. 보기로 골라도 돼요');
+        return;
+      }
+      if (err === 'aborted') { paintVoice(); return; }
+      /* no-speech 등은 onend에서 다시 시도 */
+      paintVoice();
+    };
+
+    rec.onend = function () {
+      var wasListening = voice.listening;
+      voice.listening = false;
+      voice.interim = '';
+      if (voice.want && !voice.done) {
+        voice.silent++;
+        if (voice.silent <= 2) {
+          clearVoiceTimer();
+          voice.timer = setTimeout(function () {
+            voice.timer = null;
+            if (voice.want && !voice.listening) startListen(true);
+          }, 420);
+        } else {
+          voice.want = false;
+          voice.state = 'idle';
+          toast('다시 🎤 를 눌러 말해 볼까요?');
+        }
+      } else if (!wasListening) {
+        /* 시작하지 못하고 바로 끝난 경우 */
+        voice.want = false;
+        voice.state = voice.state === 'heard' ? 'heard' : 'idle';
+      }
+      paintVoice();
+    };
+
+    voice.rec = rec;
+    return rec;
+  }
+
+  function startListen(isRestart) {
+    if (!voice.supported) { toast('이 브라우저는 말 알아듣기를 지원하지 않아요'); return; }
+    if (state.settings.mic === false) { toast('마이크가 꺼져 있어요 · 위 🎤 로 켜 주세요'); return; }
+    if (!dlg.stage || $('#view-dialogue').hidden) return;
+    if (voice.listening) return;
+    var rec = ensureRec();
+    if (!rec) return;
+    if (!isRestart) { voice.silent = 0; voice.heard = ''; }
+    voice.want = true;
+    voice.done = false;
+    voice.state = 'listening';
+    clearVoiceTimer();
+    try {
+      rec.start();
+    } catch (e) {
+      /* 이미 켜져 있거나 바로 시작 못 한 경우 */
+      voice.want = false;
+      voice.state = 'idle';
+    }
+    paintVoice();
+  }
+
+  function stopListen() {
+    voice.want = false;
+    voice.done = false;
+    clearVoiceTimer();
+    try { if (voice.rec) voice.rec.abort(); } catch (e) { /* 무시 */ }
+    voice.listening = false;
+    voice.interim = '';
+    if (voice.state === 'listening') voice.state = 'idle';
+    paintVoice();
+  }
+
+  /* 마이크 권한을 미리 한 번 받아 둡니다(첫 제스처 안에서). */
+  function primeMic() {
+    if (!voice.supported || state.settings.mic === false || voice.armed) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    try {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* 무시 */ }
+        voice.armed = true;
+        try { localStorage.setItem(MIC_KEY, '1'); } catch (e) { /* 무시 */ }
+        paintVoice();
+      }).catch(function () { /* 나중에 마이크 버튼으로 다시 시도 */ });
+    } catch (e) { /* 무시 */ }
+  }
+
+  /* ---------- 말 알아들었을 때 ---------- */
+  function handleSpeech(rawText) {
+    if (!dlg.stage) return;
+    if (dlg.phase !== 'ask' && dlg.phase !== 'retry') { paintVoice(); return; }
+    var turn = dlg.stage.turns[dlg.turnIndex];
+    if (!turn) return;
+
+    voice.listening = false;
+    voice.want = false;
+    voice.heard = prettyHeard(rawText);
+    voice.state = 'heard';
+
+    var verdict = judgeSpeech(rawText, turn);
+    if (verdict.kind === 'good') goodFromVoice(turn, verdict.choice, voice.heard);
+    else retryFromVoice(turn, verdict.choice, voice.heard);
+  }
+
+  function goodChoiceOf(turn) {
+    for (var i = 0; i < turn.choices.length; i++) if (turn.choices[i].good) return turn.choices[i];
+    return null;
+  }
+
+  function goodFromVoice(turn, ch, heard) {
+    dlg.phase = 'good';
+    dlg.reply = ch.reply;
+    dlg.replyKo = ch.replyKo;
+    dlg.heard = heard;
+    dlg.fromVoice = true;
+    dlg.history.push({ speaker: turn.speaker, npc: turn.npc, chosen: heard, chosenKo: ch.ko });
+    sfxGood();
+    bumpToday('talk', 0);
+    clearAdvance();
+    dlg.advanceTimer = setTimeout(advanceFromGood, 12000); /* 소리 콜백이 안 와도 멈추지 않게 */
+    renderDialogue();
+    voice.state = 'wait';
+    paintVoice();
+    speak(ch.reply, function () {
+      if (dlg.phase !== 'good') return;
+      voice.state = 'idle';
+      paintVoice();
+      scheduleAdvance(1100);
+    });
+  }
+
+  function retryFromVoice(turn, ch, heard) {
+    var good = goodChoiceOf(turn);
+    dlg.phase = 'retry';
+    dlg.heard = heard;
+    dlg.fromVoice = true;
+    dlg.tip = (ch && ch.tip) ? ch.tip : '조금만 더! 아래 좋은 표현을 한 번 따라 말해 볼까요?';
+    dlg.better = good ? good.en : '';
+    dlg.betterKo = good ? good.ko : '';
+    dlg.tries = (dlg.tries || 0) + 1;
+    sfxSoft();
+    renderDialogue();
+    voice.state = 'wait';
+    paintVoice();
+    var say = dlg.better ? ('Try again. ' + dlg.better) : 'Let us try again.';
+    speak(say, function () {
+      if (dlg.phase !== 'retry') return;
+      voice.state = 'idle';
+      paintVoice();
+      if (voiceOn() && dlg.tries < 3) {
+        dlg.tries++;
+        /* 스피커 소리가 마이크에 잡히지 않게 잠깐 쉬었다가 다시 듣기 */
+        clearVoiceTimer();
+        voice.timer = setTimeout(function () {
+          voice.timer = null;
+          if (dlg.phase === 'retry' && voiceOn()) startListen();
+        }, 700);
+      }
+    });
+  }
 
   /* ---------------------------------------------------------- 토스트 */
   var toastTimer = null;
@@ -270,6 +672,7 @@
   /* ---------------------------------------------------------- 화면 전환 */
   var viewStack = ['home'];
   function show(name, push) {
+    if (name !== 'dialogue') { stopListen(); clearAdvance(); }
     $('#view-home').hidden = name !== 'home';
     $('#view-dialogue').hidden = name !== 'dialogue';
     $('#view-match').hidden = name !== 'match';
@@ -377,13 +780,46 @@
   }
 
   /* ---------------------------------------------------------- 대화 퀘스트 */
-  var dlg = { stage: null, turnIndex: 0, phase: 'ask', history: [], tries: 0 };
+  var dlg = { stage: null, turnIndex: 0, phase: 'ask', history: [], tries: 0, heard: '', fromVoice: false, showChoices: false, advanceTimer: null };
+
+  function clearAdvance() {
+    if (dlg.advanceTimer) { clearTimeout(dlg.advanceTimer); dlg.advanceTimer = null; }
+  }
+  function scheduleAdvance(ms) {
+    clearAdvance();
+    dlg.advanceTimer = setTimeout(function () {
+      dlg.advanceTimer = null;
+      advanceFromGood();
+    }, ms);
+  }
+  function advanceFromGood() {
+    clearAdvance();
+    if (!dlg.stage || $('#view-dialogue').hidden) return;
+    if (dlg.phase !== 'good') return;
+    var isLast = dlg.turnIndex >= dlg.stage.turns.length - 1;
+    if (isLast) { completeStage(); return; }
+    dlg.turnIndex++;
+    dlg.phase = 'ask';
+    dlg.heard = '';
+    dlg.fromVoice = false;
+    dlg.tries = 0;
+    dlg.showChoices = false;
+    voice.heard = '';
+    voice.state = 'idle';
+    voice.silent = 0;
+    renderDialogue();
+    paintVoice();
+    speakCurrentNpc();
+  }
 
   function openStage(stageId) {
     var st = null;
     for (var i = 0; i < WEEK.stages.length; i++) if (WEEK.stages[i].id === stageId) st = WEEK.stages[i];
     if (!st) return;
-    dlg = { stage: st, turnIndex: 0, phase: 'ask', history: [], tries: 0 };
+    stopListen();
+    clearAdvance();
+    dlg = { stage: st, turnIndex: 0, phase: 'ask', history: [], tries: 0, heard: '', fromVoice: false, showChoices: false, advanceTimer: null };
+    voice.heard = ''; voice.state = 'idle'; voice.silent = 0;
     $('#dlgImg').src = st.image;
     $('#dlgImg').alt = st.title + ' 그림';
     $('#dlgPlace').textContent = st.emoji + ' ' + st.place;
@@ -391,12 +827,41 @@
     $('#dlgTitle').textContent = st.no + '. ' + st.title;
     renderDialogue();
     show('dialogue');
+    paintVoice();
     speakCurrentNpc();
+    primeMic();   /* 그림을 고른 이 순간에 마이크 권한을 미리 받아 둡니다 */
   }
 
+  /* 포디(상대)가 말을 끝내면 바로 마이크를 켭니다 → 아이가 말로 대답 */
   function speakCurrentNpc() {
-    var turn = dlg.stage.turns[dlg.turnIndex];
-    if (turn && state.settings.auto) speak(turn.npc);
+    var turn = dlg.stage && dlg.stage.turns[dlg.turnIndex];
+    if (!turn) return;
+    voice.state = 'wait';
+    paintVoice();
+    if (state.settings.auto === false) { afterNpcSpeech(); return; }
+    speak(turn.npc, afterNpcSpeech);
+  }
+
+  function afterNpcSpeech() {
+    if (!dlg.stage || $('#view-dialogue').hidden) return;
+    if (dlg.phase !== 'ask') return;
+    voice.state = 'idle';
+    paintVoice();
+    if (!voiceOn()) return;
+    if (voice.armed) {
+      voice.silent = 0;
+      clearVoiceTimer();
+      voice.timer = setTimeout(function () {
+        voice.timer = null;
+        if (dlg.phase === 'ask' && voiceOn() && !voice.listening) startListen();
+      }, 350);
+    } else {
+      var e = vEl();
+      if (e.btn) {
+        e.btn.classList.add('nudge');
+        setTimeout(function () { if (e.btn) e.btn.classList.remove('nudge'); }, 2000);
+      }
+    }
   }
 
   function npcBubble(turn) {
@@ -416,9 +881,11 @@
     return b;
   }
 
-  function meLine(en, ko) {
-    var d = el('div', 'me-line');
-    d.innerHTML = '<div><div class="en">' + esc(en) + '</div>' +
+  function meLine(en, ko, fromVoice) {
+    var d = el('div', 'me-line' + (fromVoice ? ' from-voice' : ''));
+    d.innerHTML = '<div class="ml-body">' +
+      (fromVoice ? '<div class="ml-label">🎤 들은 말</div>' : '') +
+      '<div class="en">' + esc(en) + '</div>' +
       (state.settings.ko && ko ? '<div class="ko">' + esc(ko) + '</div>' : '') + '</div>';
     var sp = el('button', 'speak-btn', '🔊');
     sp.type = 'button';
@@ -458,7 +925,7 @@
 
     if (dlg.phase === 'good') {
       var last = dlg.history[dlg.history.length - 1];
-      log.appendChild(meLine(last.chosen, last.chosenKo));
+      log.appendChild(meLine(last.chosen, last.chosenKo, !!dlg.fromVoice));
       var rep = el('div', 'bubble');
       rep.innerHTML =
         '<div class="av">' + esc(turn.avatar) + '</div>' +
@@ -475,19 +942,22 @@
       log.appendChild(rep);
 
       var isLast = dlg.turnIndex >= st.turns.length - 1;
-      var next = el('button', 'btn btn-primary btn-wide', isLast ? '스테이지 마치기 →' : '다음 대화 →');
+      var next = el('button', 'btn btn-primary btn-wide', isLast ? '스테이지 마치기 →' : '지금 바로 다음 대화 →');
       next.type = 'button';
       next.addEventListener('click', function () {
+        clearAdvance();
         if (isLast) completeStage();
-        else {
-          dlg.turnIndex++;
-          dlg.phase = 'ask';
-          renderDialogue();
-          speakCurrentNpc();
-        }
+        else advanceFromGood();
       });
       acts.appendChild(next);
+      if (!isLast) acts.appendChild(el('p', 'auto-note', '포디 말이 끝나면 다음 대화로 저절로 넘어가요'));
+      else acts.appendChild(el('p', 'auto-note', '잠시 뒤 스탬프를 찍을게요'));
     } else if (dlg.phase === 'retry') {
+      if (dlg.heard) {
+        var hl = el('div', 'heard-line');
+        hl.innerHTML = '<span class="hl-label">🎤 들은 말</span><span class="hl-text">' + esc(dlg.heard) + '</span>';
+        log.appendChild(hl);
+      }
       var fb = el('div', 'feedback');
       fb.innerHTML =
         '<div class="fb-top">💡 괜찮아, 이렇게 말하면 더 좋아!</div>' +
@@ -500,9 +970,16 @@
       fb.querySelector('.fb-better').appendChild(listen);
       acts.appendChild(fb);
 
-      var again = el('button', 'btn btn-sun btn-wide', '다시 골라 볼래요');
+      if (voiceOn()) {
+        var againMic = el('button', 'btn btn-primary btn-wide', '🎤 다시 말해 볼래요');
+        againMic.type = 'button';
+        againMic.addEventListener('click', function () { startListen(); });
+        acts.appendChild(againMic);
+      }
+
+      var again = el('button', 'btn btn-sun btn-wide', '👀 보기에서 다시 고르기');
       again.type = 'button';
-      again.addEventListener('click', function () { dlg.phase = 'ask'; renderDialogue(); });
+      again.addEventListener('click', function () { dlg.phase = 'ask'; dlg.heard = ''; renderDialogue(); paintVoice(); });
       acts.appendChild(again);
 
       var sayIt = el('button', 'btn btn-ghost btn-wide', '이렇게 말하고 넘어가기');
@@ -514,6 +991,13 @@
       });
       acts.appendChild(sayIt);
     } else {
+      var voiceMode = voiceOn();
+      if (voiceMode) {
+        var hint = el('div', 'ask-hint');
+        hint.innerHTML = '<span class="ah-emoji">🎤</span><span>영어로 대답해 보세요</span>' +
+          (dlg.heard ? '<b class="ah-heard">' + esc(dlg.heard) + '</b>' : '');
+        acts.appendChild(hint);
+      }
       var wrap = el('div', 'choices');
       var labels = ['A', 'B', 'C', 'D'];
       turn.choices.forEach(function (ch, i) {
@@ -532,28 +1016,71 @@
         b.addEventListener('click', function () { choose(turn, ch, false); });
         wrap.appendChild(b);
       });
+      if (voiceMode && !dlg.showChoices) wrap.hidden = true;
+      if (voiceMode) {
+        var tgl = el('button', 'btn btn-ghost btn-wide pick-toggle', dlg.showChoices ? '🙈 보기 접기' : '👀 보기에서 골라도 돼요');
+        tgl.type = 'button';
+        tgl.addEventListener('click', function () {
+          dlg.showChoices = !dlg.showChoices;
+          renderDialogue();
+          paintVoice();
+        });
+        acts.appendChild(tgl);
+      }
       acts.appendChild(wrap);
     }
 
-    /* 마지막 말풍선이 보이게 */
+    /* 마지막 말풍선이 보이게 (음성 바에 가리지 않게) */
     var panel = document.querySelector('.dlg-panel');
-    if (panel) panel.scrollTop = dlg.phase === 'ask' ? 0 : panel.scrollHeight;
+    var panelScrolls = !!(panel && panel.scrollHeight > panel.clientHeight + 2);
+    if (dlg.phase === 'ask') {
+      if (panelScrolls) panel.scrollTop = 0;
+    } else {
+      var fb = document.querySelector('#dlgActions .feedback');
+      var target = fb || $('#dlgActions');
+      try { target.scrollIntoView({ block: fb ? 'center' : 'end', inline: 'nearest' }); } catch (e) { /* 무시 */ }
+      var barBox = document.querySelector('.voice-bar');
+      var limit = (barBox && !barBox.hidden) ? barBox.getBoundingClientRect().top : window.innerHeight;
+      var tRect = target.getBoundingClientRect();
+      var over = tRect.bottom - (limit - 8);
+      if (over > 0) { if (panelScrolls) panel.scrollTop += over; else window.scrollBy(0, over); }
+      var topLimit = ((document.querySelector('.topbar') || {}).offsetHeight || 0) + 8;
+      var tRect2 = target.getBoundingClientRect();
+      if (tRect2.top < topLimit) {
+        var back = topLimit - tRect2.top;
+        if (panelScrolls) panel.scrollTop -= back; else window.scrollBy(0, -back);
+      }
+    }
   }
 
   function choose(turn, ch, forced) {
     if (!ch) return;
+    stopListen();
+    clearAdvance();
     if (ch.good) {
       dlg.phase = 'good';
       dlg.reply = ch.reply;
       dlg.replyKo = ch.replyKo;
+      dlg.heard = '';
+      dlg.fromVoice = false;
       dlg.history.push({
         speaker: turn.speaker, npc: turn.npc, chosen: ch.en, chosenKo: ch.ko
       });
       sfxGood();
-      speak(ch.en);
-      setTimeout(function () { speak(ch.reply); }, 900);
       bumpToday('talk', 0);
       renderDialogue();
+      voice.state = 'wait';
+      paintVoice();
+      dlg.advanceTimer = setTimeout(advanceFromGood, 14000); /* 소리 콜백이 안 와도 멈추지 않게 */
+      speak(ch.en, function () {
+        if (dlg.phase !== 'good') return;
+        speak(ch.reply, function () {
+          if (dlg.phase !== 'good') return;
+          voice.state = 'idle';
+          paintVoice();
+          scheduleAdvance(1100);
+        });
+      });
     } else {
       dlg.phase = 'retry';
       dlg.tip = ch.tip;
@@ -561,13 +1088,19 @@
         for (var i = 0; i < turn.choices.length; i++) if (turn.choices[i].good) return turn.choices[i].en;
         return '';
       })();
+      dlg.betterKo = '';
+      dlg.heard = '';
+      dlg.fromVoice = false;
       sfxSoft();
       if (!forced) speak(ch.en);
       renderDialogue();
+      paintVoice();
     }
   }
 
   function completeStage() {
+    stopListen();
+    clearAdvance();
     var st = dlg.stage, w = ws();
     var already = w.stages[st.id] && w.stages[st.id].done;
     w.stages[st.id] = { done: true, at: todayStr(), plays: ((w.stages[st.id] && w.stages[st.id].plays) || 0) + 1 };
@@ -965,9 +1498,10 @@
 
   /* ---------------------------------------------------------- 설정 버튼 */
   function syncSettings() {
-    var ko = $('#btnKo'), slow = $('#btnSlow');
+    var ko = $('#btnKo'), slow = $('#btnSlow'), mic = $('#btnVoice');
     ko.setAttribute('aria-pressed', state.settings.ko ? 'true' : 'false');
     slow.setAttribute('aria-pressed', state.settings.slow ? 'true' : 'false');
+    if (mic) mic.setAttribute('aria-pressed', voiceOn() ? 'true' : 'false');
     document.body.classList.toggle('no-ko', !state.settings.ko);
   }
 
@@ -993,6 +1527,53 @@
       state.settings.slow = !state.settings.slow; save(); syncSettings(); toast(state.settings.slow ? '천천히 읽어 줄게요 🐢' : '보통 속도로 읽어요');
     });
     $('#btnBack').addEventListener('click', goBack);
+
+    /* 마이크 켜기/끄기 (위 🎤 칩) */
+    var micChip = $('#btnVoice');
+    if (micChip) {
+      micChip.addEventListener('click', function () {
+        if (!voice.supported) { toast('이 브라우저는 말 알아듣기를 지원하지 않아요 · 보기로 골라요'); return; }
+        state.settings.mic = (state.settings.mic === false);
+        save();
+        if (!state.settings.mic) stopListen();
+        syncSettings();
+        paintVoice();
+        if (!$('#view-dialogue').hidden) renderDialogue();
+        paintVoice();
+        toast(state.settings.mic ? '마이크를 켰어요 🎤 말로 대답해요' : '마이크를 껐어요 · 보기로 골라요');
+      });
+    }
+
+    /* 마이크 버튼: 듣는 중이면 멈추고, 아니면 듣기 시작 */
+    var micBtn = $('#micBtn');
+    if (micBtn) {
+      micBtn.addEventListener('click', function () {
+        if (!voice.supported) { toast('이 브라우저는 말 알아듣기를 지원하지 않아요'); return; }
+        if (state.settings.mic === false) {
+          state.settings.mic = true;
+          save();
+          syncSettings();
+          paintVoice();
+        }
+        if (voice.listening) { stopListen(); return; }
+        startListen();
+      });
+    }
+
+    var voiceSkip = $('#voiceSkip');
+    if (voiceSkip) {
+      voiceSkip.addEventListener('click', function () {
+        state.settings.mic = false;
+        save();
+        stopListen();
+        syncSettings();
+        paintVoice();
+        if (!$('#view-dialogue').hidden) renderDialogue();
+        paintVoice();
+        toast('마이크를 껐어요 · 보기를 눌러 이어가요');
+      });
+    }
+
     $('#goMatch').addEventListener('click', function () { startMatch(); });
     $('#goQuiz').addEventListener('click', function () { startQuiz(); });
     $('#goPassport').addEventListener('click', function () { renderPassport(); show('passport'); });

@@ -1,5 +1,5 @@
 /* 포디의 영어 퀘스트 · 서비스 워커 (오프라인에서도 열리게) */
-var CACHE = 'podi-quest-v1';
+var CACHE = 'podi-quest-v2';
 var ASSETS = [
   './',
   './index.html',
@@ -29,6 +29,21 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
+  /* 페이지·스크립트·스타일은 네트워크 먼저 → 고친 코드가 바로 보입니다(오프라인일 때만 캐시) */
+  var url = e.request.url || '';
+  var fresh = e.request.mode === 'navigate' || /\.(?:js|css)(?:\?|$)/.test(url) || /\/(?:\?|$)/.test(url);
+  if (fresh) {
+    e.respondWith(
+      fetch(e.request).then(function (res) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(e.request, copy); }).catch(function () { });
+        return res;
+      }).catch(function () {
+        return caches.match(e.request).then(function (hit) { return hit || caches.match('./index.html'); });
+      })
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(function (hit) {
       if (hit) return hit;

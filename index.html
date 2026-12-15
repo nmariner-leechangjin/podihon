@@ -67,6 +67,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <button class="chip chip-mic" id="btnVoice" type="button" aria-pressed="true" title="마이크로 말하기" aria-label="마이크로 말하기 켜기/끄기">🎤</button>
       <button class="chip" id="btnKo" type="button" aria-pressed="true" title="한글 뜻 보기">한글</button>
       <button class="chip" id="btnSlow" type="button" aria-pressed="false" title="천천히 읽기">천천히</button>
     </div>
@@ -116,10 +117,6 @@
           <span class="mini-name">포디의 여권</span>
           <span class="mini-sub" id="passportSub">모은 스탬프 0개</span>
         </button>
-          <span class="mini-emoji">🛂</span>
-          <span class="mini-name">포디의 여권</span>
-          <span class="mini-sub" id="passportSub">모은 스탬프 0개</span>
-        </button>
       </div>
 
       <p class="foot-note">점수는 없어요. 스탬프만 쌓여요 🌱 · 만든 날 <span id="builtDate"></span></p>
@@ -142,6 +139,20 @@
           </div>
           <div class="dlg-log" id="dlgLog"></div>
           <div class="dlg-actions" id="dlgActions"></div>
+
+          <!-- 음성 인식 바 : 말로 대답하면 알아듣고 다음 대화로 넘어가요 -->
+          <p class="voice-note" id="voiceNote" hidden></p>
+          <div class="voice-bar" id="voiceBar" hidden>
+            <button class="mic-btn" id="micBtn" type="button" aria-label="마이크로 말하기">
+              <span class="mic-ring" aria-hidden="true"></span>
+              <span class="mic-ico" aria-hidden="true">🎤</span>
+            </button>
+            <div class="voice-info">
+              <div class="voice-status" id="voiceStatus" role="status" aria-live="polite">마이크를 눌러 말해요</div>
+              <div class="voice-heard" id="voiceHeard"></div>
+            </div>
+            <button class="voice-skip" id="voiceSkip" type="button" aria-label="마이크 끄기">✕</button>
+          </div>
         </div>
       </div>
     </section>

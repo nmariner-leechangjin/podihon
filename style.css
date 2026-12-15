@@ -314,6 +314,68 @@ small{font-weight:600;}
 .btn-row{display:flex; gap:9px; flex-wrap:wrap;}
 .btn-row .btn{flex:1 1 140px;}
 
+/* ---------------- VOICE (음성 인식) ---------------- */
+.chip-mic{font-size:15px; line-height:1; padding:7px 11px;}
+.voice-bar{
+  position:sticky; bottom:-2px; z-index:6;
+  display:flex; align-items:center; gap:11px;
+  margin-top:2px; padding:9px 9px 9px 7px;
+  border-radius:18px; border:2px solid #D8EAFB;
+  background:linear-gradient(180deg,#F8FCFF,#EFF8FF);
+  box-shadow:0 -4px 16px rgba(46,110,150,.10);
+}
+.voice-bar.is-listening{border-color:#8FCBEE; background:linear-gradient(180deg,#EDF9FF,#DFF1FF);}
+.voice-bar.is-heard{border-color:#BFEBD6; background:linear-gradient(180deg,#F5FDF9,#EAFBF1);}
+.voice-bar.is-off,.voice-bar.no-sr{border-color:var(--line); background:#F7FAFC;}
+.mic-btn{
+  position:relative; flex:0 0 auto; width:56px; height:56px; border-radius:50%; border:none;
+  background:linear-gradient(180deg,#5CB3E6,#3E93CC); color:#fff;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 7px 16px rgba(62,147,204,.34);
+  transition:transform .12s ease, background .2s;
+}
+.mic-btn .mic-ico{font-size:24px; line-height:1; position:relative; z-index:1;}
+.mic-btn .mic-ring{position:absolute; inset:-5px; border-radius:50%; border:2px solid rgba(78,168,222,.55); opacity:0;}
+.mic-btn:active{transform:scale(.94);}
+.voice-bar.is-listening .mic-btn{background:linear-gradient(180deg,#FF9E7A,#F2683F); box-shadow:0 7px 18px rgba(242,104,63,.4);}
+.voice-bar.is-listening .mic-btn .mic-ring{opacity:1; animation:micPulse 1.25s ease-out infinite;}
+.voice-bar.is-off .mic-btn,.voice-bar.no-sr .mic-btn{background:linear-gradient(180deg,#C9D8E2,#AEc2CF); box-shadow:none;}
+@keyframes micPulse{0%{transform:scale(.9); opacity:.9}70%{transform:scale(1.32); opacity:0}100%{transform:scale(1.32); opacity:0}}
+.mic-btn.nudge{animation:micNudge .85s ease 2;}
+@keyframes micNudge{0%,100%{transform:translateY(0)}45%{transform:translateY(-6px)}}
+.voice-info{min-width:0; flex:1 1 auto;}
+.voice-status{font-size:12.8px; font-weight:900; color:var(--sky-deep); letter-spacing:-.2px; line-height:1.35;}
+.voice-bar.is-listening .voice-status{color:#C0472A;}
+.voice-bar.is-heard .voice-status{color:#237A52;}
+.voice-bar.is-off .voice-status,.voice-bar.no-sr .voice-status{color:var(--ink-soft);}
+.voice-heard{margin-top:2px; font-size:13px; font-weight:700; color:#3C7BA5; line-height:1.4; overflow-wrap:anywhere;}
+.voice-heard:empty{display:none;}
+.voice-skip{
+  flex:0 0 auto; width:32px; height:32px; border-radius:50%; border:1.5px solid var(--line);
+  background:#fff; color:#93A9B8; font-size:13px; line-height:1; display:flex; align-items:center; justify-content:center;
+}
+.voice-note{margin-top:7px; font-size:11.8px; font-weight:600; color:#8FA6B6; line-height:1.45;}
+
+.ask-hint{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  padding:10px 12px; border-radius:14px; border:2px dashed #CFE8F8; background:#F7FCFF;
+  font-size:13px; font-weight:800; color:var(--sky-deep);
+}
+.ask-hint .ah-emoji{font-size:16px;}
+.ask-hint .ah-heard{font-weight:800; color:#237A52;}
+.auto-note{margin-top:-2px; text-align:center; font-size:11.8px; font-weight:700; color:#8FA6B6;}
+.pick-toggle{min-height:44px; font-size:13.5px; font-weight:800;}
+
+.heard-line{
+  align-self:flex-start; display:flex; align-items:baseline; gap:7px; flex-wrap:wrap;
+  background:#F1F6FA; border:1.5px dashed #CFE0EC; border-radius:12px; padding:8px 11px;
+}
+.heard-line .hl-label{font-size:11px; font-weight:900; color:#7A93A5; letter-spacing:.2px;}
+.heard-line .hl-text{font-size:13px; font-weight:800; color:#3C7BA5; overflow-wrap:anywhere;}
+.me-line.from-voice{border-color:#BFEBD6; background:#F2FCF7;}
+.me-line .ml-body{min-width:0; flex:1 1 auto;}
+.me-line .ml-label{font-size:11px; font-weight:900; color:#2E9A72; letter-spacing:.2px; margin-bottom:2px;}
+
 /* ---------------- GAME HEAD ---------------- */
 .game-head{display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:14px;}
 .game-title{font-size:clamp(19px,2.6vw,26px); font-weight:900; letter-spacing:-.6px;}
@@ -535,7 +597,14 @@ body.locked{overflow:hidden;}
   .match-board{gap:7px;}
   .mcard{padding:9px 10px; min-height:56px;}
   .chip{padding:7px 10px; font-size:12px;}
+  .chip-mic{padding:7px 9px; font-size:14px;}
   .brand-icon{width:32px; height:32px;}
+  .voice-bar{gap:9px; padding:8px 8px 8px 6px; border-radius:16px;}
+  .mic-btn{width:50px; height:50px;}
+  .mic-btn .mic-ico{font-size:21px;}
+  .voice-status{font-size:12px;}
+  .voice-heard{font-size:12.2px;}
+  .voice-skip{width:28px; height:28px; font-size:12px;}
 }
 
 /* 높이가 짧은 가로 화면(폰 가로 등): 잠금 화면을 좌우 2단으로 */
@@ -568,6 +637,15 @@ body.locked{overflow:hidden;}
   .dlg-scene p{display:none;}
   .view{padding-top:10px;}
   .dlg-head{display:none;}
+  .voice-bar{gap:8px; padding:6px 8px 6px 5px; border-radius:15px;}
+  .mic-btn{width:44px; height:44px; box-shadow:0 4px 10px rgba(62,147,204,.3);}
+  .mic-btn .mic-ico{font-size:19px;}
+  .voice-status{font-size:11.6px; line-height:1.3;}
+  .voice-heard{font-size:11.6px; margin-top:1px;}
+  .voice-skip{width:26px; height:26px; font-size:11px;}
+  .voice-note{font-size:11px; margin-top:4px;}
+  .ask-hint{padding:7px 10px; font-size:12px;}
+  .auto-note{font-size:11px;}
 }
 
 /* 태블릿 가로 · 큰 화면: 그림과 대화를 나란히 */
