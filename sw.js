@@ -1,5 +1,5 @@
 /* 포디의 영어 퀘스트 · 서비스 워커 (오프라인에서도 열리게) */
-var CACHE = 'podi-quest-v2';
+var CACHE = 'podi-quest-v3';
 var ASSETS = [
   './',
   './index.html',

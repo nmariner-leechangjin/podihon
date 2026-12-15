@@ -32,6 +32,8 @@ window.PODI_WEEKS['week1'] = {
       turns: [
         {
           id: 'w1s1t1',
+          pt: 'name',
+          gen: { en: 'Nice to meet you! Welcome to our class!', ko: '만나서 반가워! 우리 반에 온 걸 환영해!' },
           speaker: 'Mali',
           avatar: '👧',
           npc: "Hi! I'm Mali. What's your name?",
@@ -65,6 +67,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s1t2',
+          pt: 'origin',
+          gen: { en: 'Wow, {x}! I want to visit {x} someday!', ko: '와, {x}! 나도 언젠가 {x}에 가 보고 싶어!' },
           speaker: 'Mali',
           avatar: '👧',
           npc: 'Your English is good! Where are you from?',
@@ -98,6 +102,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s1t3',
+          pt: 'age',
+          gen: { en: 'Thanks for telling me! Now we know each other better.', ko: '말해 줘서 고마워! 이제 우리 서로 더 잘 알게 됐네.' },
           speaker: 'Dara',
           avatar: '🧒',
           npc: 'How old are you, Podi?',
@@ -131,6 +137,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s1t4',
+          pt: 'like',
+          gen: { en: 'That sounds awesome! I like that too!', ko: '멋지다! 나도 그거 좋아해!' },
           speaker: 'Ms. Anna',
           avatar: '👩‍🏫',
           npc: 'Everyone, this is Podi. Podi, tell us one thing you like.',
@@ -164,6 +172,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s1t5',
+          pt: 'offer',
+          gen: { en: "Yay! Let's be best friends this year!", ko: '신난다! 올해 우리 단짝 친구 하자!', negEn: "Oh, okay! Maybe next time. Let's be friends anyway!", negKo: '아, 그래! 다음에 하자. 그래도 우리 친구 하자!' },
           speaker: 'Mali',
           avatar: '👧',
           npc: 'Do you want to sit next to me? We can be friends!',
@@ -212,6 +222,8 @@ window.PODI_WEEKS['week1'] = {
       turns: [
         {
           id: 'w1s2t1',
+          pt: 'offer',
+          gen: { en: 'Of course! You are "it" first — run!', ko: '그럼! 네가 먼저 술래야 — 뛰어!', negEn: 'Oh, okay! Maybe after class. You can watch us!', negKo: '아, 그래! 수업 끝나고 같이 하자. 우리 하는 것만 봐도 돼!' },
           speaker: 'Theo',
           avatar: '👦',
           npc: 'Hey! We\'re playing tag. Do you want to play with us?',
@@ -245,6 +257,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s2t2',
+          pt: 'knowhow',
+          gen: { en: 'No problem! I can teach you. It is easy!', ko: '괜찮아! 내가 알려 줄게. 쉬워!' },
           speaker: 'Theo',
           avatar: '👦',
           npc: 'Do you know how to play tag?',
@@ -278,6 +292,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s2t3',
+          pt: 'offer',
+          gen: { en: 'Yes! Team mango, fighting!', ko: '좋아! 망고 팀, 파이팅!', negEn: 'Oh, okay! Maybe next game, then.', negKo: '아, 그래! 그럼 다음 판에 하자.' },
           speaker: 'Nok',
           avatar: '👧',
           npc: 'Wow, you\'re fast! Do you want to be on my team?',
@@ -311,6 +327,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s2t4',
+          pt: 'care',
+          gen: { en: 'I am okay. Thank you for asking, Podi.', ko: '괜찮아. 물어봐 줘서 고마워, 포디.' },
           speaker: 'Nok',
           avatar: '👧',
           npc: 'Ouch! (She falls down and holds her knee)',
@@ -344,6 +362,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s2t5',
+          pt: 'offer',
+          gen: { en: 'Thank you for joining us! See you at lunch!', ko: '같이 놀아줘서 고마워! 점심때 봐!', negEn: 'Oh... okay. See you inside!', negKo: '아… 그래. 교실에서 보자!' },
           speaker: 'Theo',
           avatar: '👦',
           npc: 'There\'s the bell. Let\'s go back to class together.',
@@ -392,6 +412,8 @@ window.PODI_WEEKS['week1'] = {
       turns: [
         {
           id: 'w1s3t1',
+          pt: 'understand',
+          gen: { en: 'That is okay. I said, "What is 24 plus 8?" I will say it slowly.', ko: '괜찮아. 내가 "24 더하기 8은 뭐지?"라고 했어. 천천히 말해 줄게.' },
           speaker: 'Ms. Anna',
           avatar: '👩‍🏫',
           npc: 'So, do you understand the question, Podi?',
@@ -425,6 +447,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s3t2',
+          pt: 'ask_perm',
+          gen: { en: 'Yes, go ahead. Come back quickly.', ko: '그래, 다녀오렴. 빨리 돌아오고.' },
           speaker: 'Ms. Anna',
           avatar: '👩‍🏫',
           npc: 'Does anyone have a question before we start?',
@@ -458,6 +482,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s3t3',
+          pt: 'borrow',
+          gen: { en: 'Sure, here you are. You can keep it until lunch.', ko: '그래, 여기. 점심때까지 쓰고 있어.' },
           speaker: 'Ms. Anna',
           avatar: '👩‍🏫',
           npc: 'Everyone, take out your pencils, please.',
@@ -491,6 +517,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s3t4',
+          pt: 'word',
+          gen: { en: 'It means "very big". Good question, Podi!', ko: '"아주 크다"라는 뜻이야. 좋은 질문이야, 포디!' },
           speaker: 'Ms. Anna',
           avatar: '👩‍🏫',
           npc: 'Look at this word on the board. Do you know it?',
@@ -524,6 +552,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s3t5',
+          pt: 'praise',
+          gen: { en: 'That is the spirit! See you tomorrow.', ko: '바로 그거야! 내일 봐.' },
           speaker: 'Ms. Anna',
           avatar: '👩‍🏫',
           npc: 'Good job today, Podi. You asked good questions!',
@@ -572,6 +602,8 @@ window.PODI_WEEKS['week1'] = {
       turns: [
         {
           id: 'w1s4t1',
+          pt: 'lunch',
+          gen: { en: 'That looks yummy! Can I try some?', ko: '맛있겠다! 나도 조금 먹어 봐도 돼?' },
           speaker: 'Mali',
           avatar: '👧',
           npc: 'Podi, what do you have for lunch today?',
@@ -605,6 +637,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s4t2',
+          pt: 'allergy',
+          gen: { en: 'Oh! I did not know. Sorry! I will keep them away.', ko: '아! 몰랐어. 미안! 내가 멀리 둘게.', negEn: 'Okay! No problem. I will eat them all!', negKo: '그래! 괜찮아. 내가 다 먹을게!' },
           speaker: 'Dara',
           avatar: '🧒',
           npc: 'Here, try my peanut cookies. My mom made them!',
@@ -638,6 +672,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s4t3',
+          pt: 'spicy',
+          gen: { en: 'Wow, I want to try it too! Can I have a little?', ko: '와, 나도 먹어 보고 싶다! 조금만 먹어도 돼?' },
           speaker: 'Theo',
           avatar: '👦',
           npc: 'Is that kimchi? It looks so spicy! Is it okay for you?',
@@ -671,6 +707,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s4t4',
+          pt: 'give',
+          gen: { en: 'Thank you! You are so kind, Podi.', ko: '고마워! 포디 너 정말 착하다.', negEn: 'Oh, okay. Maybe next time.', negKo: '아, 그래. 다음에 먹을게.' },
           speaker: 'Mali',
           avatar: '👧',
           npc: 'Can I have some of your fruit?',
@@ -704,6 +742,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s4t5',
+          pt: 'offer',
+          gen: { en: 'Deal! I will bring something from my country too.', ko: '좋아! 나도 우리 나라 음식 가져올게.', negEn: 'Oh... okay. Maybe another day.', negKo: '아… 그래. 다음에 같이 먹자.' },
           speaker: 'Theo',
           avatar: '👦',
           npc: 'This is fun. Let\'s eat lunch together tomorrow too!',
@@ -752,6 +792,8 @@ window.PODI_WEEKS['week1'] = {
       turns: [
         {
           id: 'w1s5t1',
+          pt: 'bus',
+          gen: { en: 'Bus {x}? Got it! Hop on, Podi.', ko: '{x}번 버스구나! 알았어, 포디, 타렴.' },
           speaker: 'Bus Auntie',
           avatar: '🧑‍🔧',
           npc: 'Hello! Which bus are you on, sweetie?',
@@ -785,6 +827,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s5t2',
+          pt: 'unwell',
+          gen: { en: 'Oh no. Let us go to the nurse together.', ko: '이런. 같이 보건실 가자.' },
           speaker: 'Mali',
           avatar: '👧',
           npc: 'Podi, are you okay? You look pale.',
@@ -818,6 +862,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s5t3',
+          pt: 'symptom',
+          gen: { en: 'I see. Let us take your temperature and rest a little.', ko: '그렇구나. 체온을 재고 조금 쉬자.' },
           speaker: 'Nurse',
           avatar: '👩‍⚕️',
           npc: 'Come in, dear. What\'s the matter?',
@@ -851,6 +897,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s5t4',
+          pt: 'callmom',
+          gen: { en: 'Of course. Here is the phone. Press 1 for an outside line.', ko: '그럼. 여기 전화기. 바깥으로 걸려면 1번을 눌러.', negEn: 'If you feel worse, tell me right away, okay?', negKo: '더 아프면 바로 말해, 알겠지?' },
           speaker: 'Nurse',
           avatar: '👩‍⚕️',
           npc: 'Do you want to call your mom?',
@@ -884,6 +932,8 @@ window.PODI_WEEKS['week1'] = {
         },
         {
           id: 'w1s5t5',
+          pt: 'goodbye',
+          gen: { en: 'I will save you a seat! Bye!', ko: '네 자리 비워 둘게! 잘 가!' },
           speaker: 'Mali',
           avatar: '👧',
           npc: 'Get home safely, Podi! See you tomorrow!',

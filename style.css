@@ -366,6 +366,13 @@ small{font-weight:600;}
 .auto-note{margin-top:-2px; text-align:center; font-size:11.8px; font-weight:700; color:#8FA6B6;}
 .pick-toggle{min-height:44px; font-size:13.5px; font-weight:800;}
 
+/* 도와주는 보기 (못 알아들었을 때 저절로 펼쳐지며 한글 뜻을 항상 보여 줍니다) */
+.help-choices{display:flex; flex-direction:column; gap:8px; animation:hcIn .22s ease-out;}
+.hc-head{display:flex; flex-direction:column; gap:2px; padding:2px 2px 0;}
+.hc-head b{font-size:13.5px; font-weight:900; color:#2C6E91;}
+.hc-head span{font-size:11.8px; font-weight:600; color:var(--ink-soft); line-height:1.4;}
+@keyframes hcIn{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;}}
+
 .heard-line{
   align-self:flex-start; display:flex; align-items:baseline; gap:7px; flex-wrap:wrap;
   background:#F1F6FA; border:1.5px dashed #CFE0EC; border-radius:12px; padding:8px 11px;
@@ -587,6 +594,8 @@ body.locked{overflow:hidden;}
 
 /* 한글 뜻 숨기기 */
 .no-ko .ko{display:none !important;}
+/* 도와주는 보기의 한글 뜻은 위 한글 단추를 꺼 두어도 꼭 보여 줍니다 */
+.no-ko .help-choices.force-ko .choice .ko{display:block !important;}
 
 /* ---------------- RESPONSIVE ---------------- */
 @media (max-width:420px){

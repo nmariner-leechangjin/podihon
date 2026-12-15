@@ -141,6 +141,14 @@
   /* speak(text, onEnd) : 다 읽으면 onEnd를 부릅니다.
      모바일 브라우저에서 onend가 안 오는 경우가 있어서 글자 수로 계산한 예비 타이머도 함께 겁니다. */
   function speak(text, onEnd) {
+    /* 포디가 말할 때는 마이크를 먼저 끕니다 (스피커 소리를 마이크가 듣지 않게) */
+    if (voice.rec && (voice.listening || voice.want)) {
+      voice.want = false;
+      voice.done = true;
+      try { voice.rec.abort(); } catch (e) { /* 무시 */ }
+      voice.listening = false;
+      voice.interim = '';
+    }
     var gen = ++speakGen;
     var fired = false;
     if (speakFallback) { clearTimeout(speakFallback); speakFallback = null; }
@@ -233,7 +241,7 @@
     [/\bwhere['\u2019]s\b/g, 'where is'], [/\bwho['\u2019]s\b/g, 'who is'], [/\bhow['\u2019]s\b/g, 'how is'],
     [/\bthere['\u2019]s\b/g, 'there is'], [/\blet['\u2019]s\b/g, 'let us'],
     [/\bi['\u2019]ll\b/g, 'i will'], [/\bi['\u2019]ve\b/g, 'i have'], [/\bi['\u2019]d\b/g, 'i would'],
-    [/\bdo['\u2019]nt\b/g, 'do not'], [/\bdoes['\u2019]nt\b/g, 'does not'], [/\bdid['\u2019]nt\b/g, 'did not'],
+    [/\bdon['\u2019]t\b/g, 'do not'], [/\bdoesn['\u2019]t\b/g, 'does not'], [/\bdidn['\u2019]t\b/g, 'did not'],
     [/\bcan['\u2019]t\b/g, 'can not'], [/\bcannot\b/g, 'can not'], [/\bwon['\u2019]t\b/g, 'will not'],
     [/\bisn['\u2019]t\b/g, 'is not'], [/\baren['\u2019]t\b/g, 'are not'], [/\bwasn['\u2019]t\b/g, 'was not'],
     [/\bcouldn['\u2019]t\b/g, 'could not'], [/\bwouldn['\u2019]t\b/g, 'would not'],
@@ -295,6 +303,565 @@
     return { kind: 'unclear', choice: null, score: Math.max(goodScore, bestScore) };
   }
 
+  /* ============================================================
+     문장 패턴 · 문법 점검 (2026-12-15)
+     ------------------------------------------------------------
+     전에는 '보기 문장과 낱말이 얼마나 겹치는지'만 봤기 때문에
+     "I like swimming."처럼 질문에 맞는 바른 문장도
+     "I like drawing and playing badminton."과 겹치는 낱말이 없어서
+     틀린 것으로 나왔습니다.
+     이제는 turn.pt(패턴 이름)에 맞춰
+       ① 질문의 패턴에 맞는 자연스러운 문장이면 통과하게 하고
+       ② 흔한 문법 실수는 왜 그런지 한국어로 짚어 줍니다.
+     통과하면 그 말에 어울리는 대답(gen)을 돌려줍니다.
+     ============================================================ */
+  function setOf(str) { var o = {}, a = String(str).split(' '), i; for (i = 0; i < a.length; i++) if (a[i]) o[a[i]] = 1; return o; }
+  function cap(s) { s = String(s == null ? '' : s); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function firstSeg(s) { return String(s == null ? '' : s).split(/\s+i\s+|\s+and\s+|,/)[0].trim(); }
+  function fillTpl(tpl, x) { return String(tpl == null ? '' : tpl).replace(/\{x\}/g, x == null ? '' : x); }
+
+  var NUM_WORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+  function numOf(w) { w = String(w == null ? '' : w).toLowerCase(); if (/^\d+$/.test(w)) return parseInt(w, 10); return NUM_WORD[w] || null; }
+
+  var BARE_VERB = setOf('swim draw play read run sing dance eat cook jump ride watch listen write paint skate ski hike fish climb catch throw kick build make bake travel camp surf shop study learn talk sleep');
+  var SING_COUNT = setOf('dog cat apple banana book ball cookie car bird rabbit hamster turtle pencil toy game movie song flower tree hat shoe robot dinosaur superhero');
+  var MASS_NOUN = setOf('pizza rice kimchi milk water juice music soccer football tennis basketball baseball golf cheese bread chicken chocolate candy cake soup pasta fruit');
+  var NAME_STOP = setOf('from nine ten eight seven six eleven twelve sorry fine okay ok good here not hungry tired happy sad');
+
+  var KO_PLACE = {
+    'korea': '한국', 'south korea': '한국', 'seoul': '서울', 'busan': '부산', 'daejeon': '대전', 'incheon': '인천',
+    'daegu': '대구', 'gwangju': '광주', 'ulsan': '울산', 'jeju': '제주', 'japan': '일본', 'china': '중국',
+    'thailand': '태국', 'bangkok': '방콕', 'vietnam': '베트남', 'india': '인도', 'usa': '미국', 'america': '미국',
+    'the usa': '미국', 'england': '영국', 'britain': '영국', 'australia': '호주', 'canada': '캐나다',
+    'singapore': '싱가포르', 'philippines': '필리핀', 'the philippines': '필리핀', 'malaysia': '말레이시아',
+    'indonesia': '인도네시아', 'taiwan': '대만', 'hong kong': '홍콩', 'new zealand': '뉴질랜드'
+  };
+  var KO_WORD = {
+    swimming: '수영', swim: '수영', diving: '다이빙', drawing: '그림 그리기', painting: '그림 그리기',
+    reading: '독서', singing: '노래 부르기', dancing: '춤추기', cooking: '요리', baking: '베이킹',
+    running: '달리기', jumping: '점프', hiking: '등산', fishing: '낚시', shopping: '쇼핑', camping: '캠핑',
+    badminton: '배드민턴', soccer: '축구', football: '축구', basketball: '농구', tennis: '테니스',
+    baseball: '야구', golf: '골프', games: '게임', game: '게임', music: '음악', movies: '영화', movie: '영화',
+    books: '책', book: '책', dogs: '강아지', dog: '강아지', cats: '고양이', cat: '고양이',
+    cartoons: '만화', cartoon: '만화', pizza: '피자', chicken: '치킨', kimchi: '김치', rice: '밥',
+    noodles: '국수', fruit: '과일', grapes: '포도', apples: '사과', banana: '바나나', bananas: '바나나',
+    chocolate: '초콜릿', milk: '우유', math: '수학', science: '과학', art: '미술', english: '영어',
+    cars: '자동차', car: '자동차', robots: '로봇', robot: '로봇', lego: '레고', pokemon: '포켓몬',
+    dinosaurs: '공룡', dinosaur: '공룡', superheroes: '슈퍼히어로', computer: '컴퓨터', food: '음식',
+    subject: '과목', sport: '운동', animal: '동물', color: '색깔', season: '계절'
+  };
+  function koPlace(p) { p = String(p || '').trim(); return KO_PLACE[p] || cap(p); }
+  /* 한글 받침 유무로 조사를 골라요 (수영을 / 피자를) */
+  function hasJong(word) {
+    var s = String(word || '').trim(), i, c;
+    for (i = s.length - 1; i >= 0; i--) {
+      c = s.charCodeAt(i);
+      if (c >= 0xAC00 && c <= 0xD7A3) return ((c - 0xAC00) % 28) !== 0;
+    }
+    return null;   /* 한글이 없으면 모름 */
+  }
+  function josa(word, withJong, noJong) { return word + (hasJong(word) ? withJong : noJong); }
+  function koAge(n) {
+    var w = { 1: '한', 2: '두', 3: '세', 4: '네', 5: '다섯', 6: '여섯', 7: '일곱', 8: '여덟', 9: '아홉', 10: '열',
+              11: '열한', 12: '열두', 13: '열세', 14: '열네', 15: '열다섯', 16: '열여섯', 17: '열일곱', 18: '열여덟', 19: '열아홉', 20: '스무' };
+    return w[n] ? w[n] + ' 살' : n + '살';
+  }
+  function koJoin(words, withJosa) {
+    if (!words.length) return '';
+    var out = [], i;
+    for (i = 0; i < words.length - 1; i++) out.push(josa(words[i], '과', '와'));
+    var last = words[words.length - 1];
+    out.push(withJosa ? josa(last, '을', '를') : last);
+    return out.join(' ');
+  }
+  function koList(obj, tail) {
+    var items = String(obj).split(/\s*(?:,|and)\s*/), words = [], i;
+    for (i = 0; i < items.length; i++) {
+      var w = items[i].replace(/^(?:to |some |a |an |the |my )/, '').trim();
+      if (!w) continue;
+      words.push(KO_WORD[w] || w);
+    }
+    if (!words.length) return '';
+    return tail.replace('{list}', koJoin(words, true));
+  }
+  function koLike(obj) { return koList(obj, '나는 {list} 좋아해요.'); }
+  function koFood(obj) { return koList(obj, '나는 {list} 가져왔어요.'); }
+  function koWord(obj) { var items = String(obj).split(/\s*(?:,|and)\s*/), out = [], i; for (i = 0; i < items.length; i++) { var w = items[i].replace(/^(?:to |some |a |an |the |my )/, '').trim(); if (w) out.push(KO_WORD[w] || w); } return out.join(', '); }
+
+  /* "I like ___" 뒤에 온 말이 자연스러운지 봅니다 */
+  function checkLikeItem(raw) {
+    var w = String(raw || '').trim();
+    if (!w) return null;
+    var parts = w.split(' '), head = parts[0], second = parts[1];
+    if (head === 'to' && second) return null;                  /* I like to swim. */
+    if (/ing$/.test(head) && head.length >= 5) return null;    /* swimming, playing */
+    if (/(?:ies|ses|xes|s)$/.test(head) && head.length >= 3) return null; /* dogs, cats */
+    if (MASS_NOUN[head]) return null;                          /* pizza, soccer */
+    if (SING_COUNT[head]) {
+      return { tip: '셀 수 있는 것은 복수로 말해요. "I like ' + head + 's." 한 마리만 말할 때는 "I like a ' + head + '."', better: 'I like ' + head + 's.' };
+    }
+    if (BARE_VERB[head]) {
+      return { tip: 'like 뒤에는 -ing를 써요. "I like ' + head + 'ing." ("I like to ' + head + '."도 돼요.)', better: 'I like ' + head + 'ing.' };
+    }
+    return null;   /* 모르는 낱말은 그냥 통과시켜요 */
+  }
+  function checkLikeObject(obj) {
+    var items = String(obj).split(/\s*(?:,|and)\s*/), i;
+    for (i = 0; i < items.length; i++) {
+      var r = checkLikeItem(items[i]);
+      if (r) return r;
+    }
+    return null;
+  }
+
+  /* ---------- 질문 패턴 (turn.pt 로 골라 씁니다) ---------- */
+  var PATTERNS = {
+    /* 이름 */
+    name: {
+      ok: [
+        { re: /^(?:hi|hello|hey|good morning|good afternoon)?\s*(?:my name is|i am|this is|call me)\s+([a-z][a-z' -]{0,24})$/,
+          check: function (m) { return !NAME_STOP[m[1].split(' ')[0]]; },
+          ko: function (m) { return '안녕, 나는 ' + cap(m[1]) + '야. 만나서 반가워!'; } }
+      ],
+      bad: [
+        { re: /^(?:hi|hello|hey)?\s*[a-z]{2,14}$/, tip: '이름만 말하면 대화가 뚝 끊겨요. "I\'m Podi."처럼 I am을 붙여 문장으로 말해 보세요.', better: "Hi, I'm Podi. Nice to meet you!" }
+      ],
+      tip: '이름은 "I\'m Podi." 또는 "My name is Podi."로 말해요. 뒤에 "Nice to meet you!"를 붙이면 첫인상이 아주 좋아져요.'
+    },
+
+    /* 어디에서 왔는지 */
+    origin: {
+      x: function (m) { return cap(firstSeg(m[1])); },
+      xKo: function (m) { return koPlace(firstSeg(m[1])); },
+      ok: [
+        { re: /\bi am from ([a-z][a-z ]{1,30})/, ko: function (m) { return '나는 ' + koPlace(firstSeg(m[1])) + '에서 왔어요.'; } },
+        { re: /\bi come from ([a-z][a-z ]{1,30})/ },
+        { re: /\bi live in ([a-z][a-z ]{1,30})/, ko: function (m) { return '나는 ' + koPlace(firstSeg(m[1])) + '에 살아요.'; } },
+        { re: /\bmy home ?town is ([a-z][a-z ]{1,30})/ }
+      ],
+      bad: [
+        { re: /^i from\b/, tip: '"from" 앞에는 be동사가 필요해요. "I am from Korea." 또는 "I\'m from Korea."가 맞아요.', better: "I'm from Korea." },
+        { re: /^i am (?:korea|japan|china|thailand|vietnam|usa|america)$/, tip: '"나는 한국 사람이야"는 "I\'m Korean."이고, "한국에서 왔어"는 "I\'m from Korea."예요. 나라 이름 앞에는 from을 꼭 붙여요.', better: "I'm from Korea." }
+      ],
+      tip: '어디에서 왔는지는 "I\'m from + 나라/도시"로 말해요.'
+    },
+
+    /* 나이 */
+    age: {
+      x: function (m) { return String(numOf(m[1]) == null ? m[1] : numOf(m[1])); },
+      ok: [
+        { re: /\bi am ([a-z0-9]+)(?: years? old)?(?: how about you)?$/, check: function (m) { return numOf(m[1]) != null; }, ko: function (m) { return '나는 ' + koAge(numOf(m[1])) + '이에요.'; } },
+        { re: /^(?:i am )?([a-z0-9]+) years? old(?: how about you)?$/, check: function (m) { return numOf(m[1]) != null; }, ko: function (m) { return '나는 ' + koAge(numOf(m[1])) + '이에요.'; } },
+        { re: /\bi am ([a-z0-9]+) years? old/, check: function (m) { return numOf(m[1]) != null; } }
+      ],
+      bad: [
+        { re: /\bi have [a-z0-9]+ years?/, tip: '한국어 "나이는 ~살이다"를 have로 옮기면 어색해요. 나이는 be동사를 써서 "I\'m nine years old."라고 해요.', better: "I'm nine years old." },
+        { re: /^[a-z0-9]+ years?$/, tip: '영어에서 나이는 years만 쓰지 않아요. "I\'m nine years old."처럼 be동사를 붙여요.', better: "I'm nine years old." },
+        { re: /^my old is\b/, tip: '"My old is nine."은 어색해요. "I\'m nine years old."가 맞아요.', better: "I'm nine years old." }
+      ],
+      tip: '나이는 "I\'m nine." 또는 "I\'m nine years old."로 말해요. 뒤에 "How about you?"를 붙이면 대화가 이어져요.'
+    },
+
+    /* 좋아하는 것 (패턴 안에서 직접 판정) */
+    like: {
+      run: function (norm) {
+        var m = /^(?:hi |hello )?(?:i|we) (?:really |so |very |also )?(?:like|love|enjoy) (.+)$/.exec(norm);
+        if (m) {
+          var bad = checkLikeObject(m[1]);
+          if (bad) return { kind: 'retry', tip: bad.tip, better: bad.better || 'I like swimming.', betterKo: '나는 수영을 좋아해요.' };
+          return { kind: 'good', ko: koLike(m[1]) };
+        }
+        m = /^(?:my favorite|my favourite) ([a-z ]+) is (.+)$/.exec(norm);
+        if (m) return { kind: 'good', ko: '내가 가장 좋아하는 ' + (KO_WORD[m[1].trim()] || m[1].trim()) + '은(는) ' + koWord(m[2]) + '이에요.' };
+        m = /^(?:i am|i m) (?:really )?into (.+)$/.exec(norm);
+        if (m) return { kind: 'good', ko: koLike(m[1]) };
+        if (/^i am like\b/.test(norm)) return { kind: 'retry', tip: '"I am like"가 아니라 "I like"예요. I am은 필요 없어요.', better: 'I like swimming.' };
+        if (/^(?:i like|i love|i enjoy|like)$/.test(norm)) return { kind: 'retry', tip: '"I like" 뒤에 좋아하는 것을 꼭 붙여요. "I like swimming." / "I like dogs."', better: 'I like swimming.' };
+        if (/^like\b/.test(norm)) return { kind: 'retry', tip: '"Like swimming."보다 주어를 붙여 "I like swimming."이라고 말해요.', better: 'I like swimming.' };
+        return null;
+      },
+      tip: '"I like + -ing" 또는 "I like + 복수"로 좋아하는 것을 말해요. "I like swimming." / "I like dogs."'
+    },
+
+    /* 제안·권유 (Yes/No로 답하는 질문) */
+    offer: {
+      ok: [
+        { re: /^(?:oh )?(?:yes|yeah|yep|sure|of course|okay|ok|cool|great|nice|yay|absolutely)\b/ },
+        { re: /\bi (?:would|will) love to\b|\bi do\b/ },
+        { re: /^(?:no|nope|nah)\b|\bi do not want\b/, neg: true },
+        { re: /\bthank you\b|\bthanks\b/ },
+        { re: /\blet us\b|\bcan i (?:join|play|come)\b/ }
+      ],
+      tip: '하고 싶으면 "Yes, I\'d love to!" 하고 싶지 않으면 "No, thank you."처럼 분명하게 말해요.'
+    },
+
+    /* 술래잡기 아는지 */
+    knowhow: {
+      ok: [
+        { re: /\bwhat is (?:tag|it)\b|\bwhat does tag mean\b/, r: 'Tag is a running game. I will show you!', rk: '태그는 뛰어노는 놀이야. 보여 줄게!' },
+        { re: /\bcan you (?:teach|show) me\b|\bteach me\b/ },
+        { re: /\bnot really\b|\bi do not (?:really )?know\b|\bno idea\b/ },
+        { re: /^(?:no|nope)\b/ },
+        { re: /^yes\b|\bi do\b|\bi know\b/, r: 'Great! Then you can be "it" first. Run!', rk: '좋아! 그럼 네가 먼저 술래야. 뛰어!' }
+      ],
+      tip: '모르면 "Not really, but I can learn. Can you show me?"라고 씩씩하게 말해요.'
+    },
+
+    /* 다친 친구 걱정하기 */
+    care: {
+      ok: [
+        { re: /\bare you (?:okay|ok|all right|alright|hurt)\b/, ko: function () { return '괜찮아? 도와줄까?'; } },
+        { re: /\bdo you need (?:help|anything)\b/, ko: function () { return '도와줄까?'; } },
+        { re: /\bcan i help\b|\blet me help\b|\bi will help you\b|\bi can help\b/, ko: function () { return '내가 도와줄게.'; } },
+        { re: /\bwhat happened\b|\bare you in pain\b/, ko: function () { return '무슨 일이야?'; } }
+      ],
+      bad: [
+        { re: /\bbe careful\b/, tip: '"Be careful"은 충고라서 다친 친구에겐 조금 차갑게 들려요. 먼저 "Are you okay?"로 걱정을 표현해 주세요.', better: 'Are you okay? Do you need help?' }
+      ],
+      tip: '친구가 다쳤을 때는 "Are you okay? Do you need help?" 두 문장이면 충분해요.'
+    },
+
+    /* 못 들었을 때 */
+    understand: {
+      ok: [
+        { re: /\bi did not catch\b|\bi do not understand\b|\bi do not get it\b|\bi cannot understand\b/ },
+        { re: /\bcould you (?:say|repeat)\b|\bcan you (?:say|repeat)\b|\bsay (?:it|that) again\b|\bpardon\b|\bexcuse me\b/ },
+        { re: /^yes\b|\bi understand\b|\bi do\b/ },
+        { re: /^no\b/ }
+      ],
+      bad: [
+        { re: /\bi not understand\b|\bi no understand\b/, tip: '부정은 "I don\'t understand."로 말해요. do not을 쓰면 됩니다.', better: "Sorry, I don't understand. Could you say it again?" }
+      ],
+      tip: '못 들었을 때는 "Sorry, I didn\'t catch that. Could you say it again, please?"라고 말해요.'
+    },
+
+    /* 허락 구하기 (화장실) */
+    ask_perm: {
+      ok: [
+        { re: /\b(?:may|can|could) i (?:go|be excused|use)\b/ },
+        { re: /\bi have a question\b|\bexcuse me\b/ }
+      ],
+      bad: [
+        { re: /^(?:toilet|restroom|bathroom)$/, tip: '단어 하나만 외치면 무례하게 들려요. "May I go to the restroom, please?" 한 문장으로 말해 보세요.', better: 'May I go to the restroom, please?' },
+        { re: /\bi want (?:to )?(?:go to the )?(?:toilet|restroom|bathroom)\b/, tip: '"I want toilet."은 어색해요. "May I go to the restroom?"이 정확해요.', better: 'May I go to the restroom, please?' }
+      ],
+      tip: '선생님께 허락을 구할 때는 "Excuse me, may I go to the restroom, please?"라고 말해요.'
+    },
+
+    /* 연필 빌리기 */
+    borrow: {
+      ok: [
+        { re: /\b(?:may|can|could) i borrow\b/ },
+        { re: /\bi do not have (?:a|any) pencil\b/ },
+        { re: /\bi need (?:a )?pencil\b/ }
+      ],
+      bad: [
+        { re: /^(?:pencil|pencil please)$/, tip: '"Pencil, please."도 통하지만, "May I borrow a pencil, please?"가 교실에서 쓰는 정식 표현이에요.', better: 'May I borrow a pencil, please?' },
+        { re: /\bi do not have pencil\b/, tip: '셀 수 있는 명사 앞에는 a를 붙여요. "I do not have a pencil."', better: "I don't have a pencil. May I borrow one, please?" },
+        { re: /\bgive me (?:a )?pencil\b/, tip: '"Give me a pencil."은 명령처럼 들려요. "May I borrow a pencil, please?"라고 해요.', better: 'May I borrow a pencil, please?' }
+      ],
+      tip: '빌릴 때는 "I don\'t have a pencil. May I borrow one, please?"라고 말해요.'
+    },
+
+    /* 단어 뜻 묻기 */
+    word: {
+      ok: [
+        { re: /\bhow do you spell\b|\bhow to spell\b|\bspell it\b/, r: 'E-N-O-R-M-O-U-S. Enormous. Well asked!', rk: 'E-N-O-R-M-O-U-S. 엄청나다. 잘 물었어!' },
+        { re: /\bwhat does (?:this word|it|that) mean\b|\bwhat is the meaning\b/ },
+        { re: /\bi do not know\b|\bnot yet\b|\bno idea\b/ },
+        { re: /^no\b/ }
+      ],
+      bad: [
+        { re: /\bwhat means (?:this word|it|that)\b|\bwhat is mean\b/, tip: '뜻을 물을 때는 "What does it mean?"이에요. does를 쓰면 동사가 원형이 돼요.', better: 'What does it mean?' },
+        { re: /^yes\b/, tip: '모르면 "No, I don\'t know." 또는 "Not yet. What does it mean?"이라고 말해요.', better: 'Not yet. What does it mean?' }
+      ],
+      tip: '모르는 단어는 "What does it mean?" 또는 "How do you spell it?"로 물어봐요.'
+    },
+
+    /* 칭찬에 답하기 */
+    praise: {
+      ok: [
+        { re: /\bthank you\b|\bthanks\b/ },
+        { re: /\bi will try my best\b|\bi will do my best\b/ }
+      ],
+      bad: [
+        { re: /\bno i am not (?:good|that good)\b|\bi am not good\b/, tip: '칭찬을 받으면 부정하지 말고 "Thank you!"라고 해 보세요. 영어권에서는 이게 예의예요.', better: "Thank you. I'll try my best." }
+      ],
+      tip: '칭찬에는 "Thank you. I\'ll try my best."처럼 답해요.'
+    },
+
+    /* 점심 뭐 가져왔는지 */
+    lunch: {
+      ok: [
+        { re: /\bi (?:have|brought|got) (.+)/, ko: function (m) { return koFood(m[1]); }, x: function (m) { return cap(firstSeg(m[1])); } },
+        { re: /\bwould you like to try\b|\bdo you want to try\b/ },
+        { re: /\b(?:rice|kimchi|noodles?|sandwich|curry|fruit|grapes|apple|bread|egg|sushi|pizza|chicken|kimbap)\b/, ko: function (m) { return koFood(m[0]); } }
+      ],
+      tip: '"I have rice and kimchi. It is Korean food."처럼 무엇을 가져왔는지 문장으로 말해 봐요.'
+    },
+
+    /* 알레르기 거절 */
+    allergy: {
+      ok: [
+        { re: /\ballergic\b/, r: 'Oh! I did not know. Sorry! I will keep them away.', rk: '아! 몰랐어. 미안! 내가 멀리 둘게.' },
+        { re: /^(?:no|nope)\b/, neg: true }
+      ],
+      bad: [
+        { re: /\bi (?:am|have) allerg(?:y|ies)\b|\ballergy to\b/, tip: '알레르기는 형용사 allergic을 써요. "I am allergic to peanuts."', better: "No, thank you. I'm allergic to peanuts." }
+      ],
+      tip: '먹을 수 없는 음식은 "No, thank you. I\'m allergic to peanuts."처럼 이유와 함께 거절해요.'
+    },
+
+    /* 김치 매운지 */
+    spicy: {
+      ok: [
+        { re: /\b(?:it|this) is (?:a little |a bit |very |really |so )?(?:spicy|hot|delicious|yummy|good|okay|fine)\b/ },
+        { re: /\bdelicious\b|\byummy\b/ },
+        { re: /^(?:delicious|yummy|spicy|hot)$/ },
+        { re: /\bdo you want to try\b|\bwould you like to try\b/ },
+        { re: /^yes\b/ }
+      ],
+      bad: [
+        { re: /^it (?:very|too) (?:spicy|hot|good|delicious|yummy)$/, tip: 'be동사를 빠뜨렸어요. "It is very spicy." 또는 "It is a little spicy."처럼 is를 넣어요.', better: 'It is a little spicy, but delicious.' },
+        { re: /\bit is taste\b|\bit tastes is\b/, tip: '"It tastes delicious."처럼 taste를 동사로 쓰거나 "It is delicious."라고 해요.', better: "It's delicious!" }
+      ],
+      tip: '맛은 "It\'s a little spicy, but it\'s delicious."처럼 정도를 붙여 말하면 자연스러워요.'
+    },
+
+    /* 과일 나눠 주기 */
+    give: {
+      ok: [
+        { re: /\bhelp yourself\b/ },
+        { re: /^(?:yes|yeah|sure|of course|okay|ok)\b/ },
+        { re: /\bhere you are\b|\bhere it is\b/ },
+        { re: /\btake (?:some|one|it)\b/ },
+        { re: /^(?:no|nope)\b/, neg: true }
+      ],
+      tip: '"Sure, here you are. Help yourself!"처럼 시원하게 답해 봐요.'
+    },
+
+    /* 버스 번호 */
+    bus: {
+      x: function (m) { var n = numOf(m[1]); return n == null ? cap(m[1]) : String(n); },
+      xKo: function (m) { var n = numOf(m[1]); return n == null ? cap(m[1]) : String(n); },
+      ok: [
+        { re: /\b(?:i am on|i ride|i take|i am in|i get on) bus (?:number )?([a-z0-9]+)/, ko: function (m) { var n = numOf(m[1]); return '나는 ' + (n == null ? cap(m[1]) : n) + '번 버스예요.'; } },
+        { re: /\bbus (?:number )?([a-z0-9]+)/, ko: function (m) { var n = numOf(m[1]); return '나는 ' + (n == null ? cap(m[1]) : n) + '번 버스예요.'; } },
+        { re: /\bnumber ([a-z0-9]+)/, ko: function (m) { var n = numOf(m[1]); return '나는 ' + (n == null ? cap(m[1]) : n) + '번 버스예요.'; } },
+        { re: /\bi do not know\b|\bnot sure\b/, r: 'No problem. Let me check the list for you.', rk: '괜찮아. 내가 명단을 확인해 볼게.' }
+      ],
+      bad: [
+        { re: /\bi go ([a-z0-9]+) bus\b/, tip: '"I go three bus."는 어색해요. "I am on bus number 3." 또는 "I take bus number 3."라고 해요.', better: "I'm on bus number 3." },
+        { re: /^(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)$/, tip: '숫자 하나보다 문장으로! "I am on bus number 3."라고 말해 보세요.', better: "I'm on bus number 3." }
+      ],
+      tip: '버스 번호는 "I\'m on bus number 3."처럼 문장으로 말해요.'
+    },
+
+    /* 몸이 안 좋을 때 (친구에게) */
+    unwell: {
+      ko: function (m) {
+        var t = String(m[0] || ''), out = [];
+        if (/do not feel well/.test(t)) out.push('몸이 안 좋아요.');
+        if (/head/.test(t)) out.push('머리가 아파요.');
+        if (/stomach|tummy/.test(t)) out.push('배가 아파요.');
+        if (/feel sick|feel bad|feel dizzy|feel ill/.test(t)) out.push('몸이 아파요.');
+        if (/headache/.test(t)) out.push('머리가 아파요.');
+        if (/stomachache/.test(t)) out.push('배가 아파요.');
+        if (/not okay|not ok|not fine/.test(t)) out.push('괜짠지 않아요.');
+        return out.join(' ');
+      },
+      ok: [
+        { re: /\bi do not feel (?:well|good)\b/ },
+        { re: /\bmy (?:head|stomach|tummy|leg|arm|throat|body) (?:hurts|is hurting|aches|aches bad)\b/ },
+        { re: /\bi (?:feel|am feeling) (?:sick|bad|dizzy|ill|weak)\b/ },
+        { re: /\bi have a (?:headache|stomachache|cold|fever|sore throat)\b/ },
+        { re: /\bi am not (?:okay|ok|fine)\b/ }
+      ],
+      bad: [
+        { re: /\bi am fine\b|\bi am okay\b|\bi am ok\b/, tip: '아플 때 괜찮다고 하면 더 나빠질 수 있어요. 솔직하게 "I don\'t feel well."이라고 말해요.', better: "I don't feel well. My head hurts." },
+        { re: /^head$/, tip: '"My head hurts."처럼 아프다는 hurts를 붙여요.', better: 'My head hurts.' },
+        { re: /\bmy head is hurt\b|\bmy head is pain\b/, tip: '"My head hurts."가 맞아요. hurt는 동사로 쓸 때 뒤에 s를 붙여요.', better: 'My head hurts.' }
+      ],
+      tip: '아플 때는 "I don\'t feel well. My head hurts."처럼 솔직하게 말해요.'
+    },
+
+    /* 보건실에서 증상 말하기 */
+    symptom: {
+      ko: function (m) {
+        var t = String(m[0] || ''), out = [];
+        if (/head/.test(t)) out.push('머리가 아파요.');
+        if (/stomach|tummy/.test(t)) out.push('배가 아파요.');
+        if (/throat/.test(t)) out.push('목이 아파요.');
+        if (/dizzy/.test(t)) out.push('어지러워요.');
+        if (/fever|cold/.test(t)) out.push('감기가 왔어요.');
+        if (/do not feel well|feel sick|feel bad|feel ill|feel weak/.test(t)) out.push('몸이 안 좋아요.');
+        if (/it hurts|in pain|hurting/.test(t)) out.push('아파요.');
+        return out.join(' ');
+      },
+      ok: [
+        { re: /\b(?:my )?(?:head|stomach|tummy|throat|leg|arm) (?:hurts|aches)\b/ },
+        { re: /\bi (?:have|got) a (?:stomachache|headache|cold|fever|sore throat)\b/ },
+        { re: /\bi feel (?:dizzy|sick|bad|ill|weak)\b|\bi do not feel well\b/ },
+        { re: /\bit hurts\b|\bi am in pain\b|\bi am hurting\b/ }
+      ],
+      bad: [
+        { re: /\bi am (?:a )?pain\b/, tip: 'pain은 아픔(명사)이라 "I am pain."은 어색해요. "It hurts." 또는 "I am in pain."이 맞아요.', better: 'My head hurts and I feel dizzy.' },
+        { re: /^sick$/, tip: '아프다는 말만으로는 부족해요. "My head hurts." "I have a stomachache."처럼 부위를 말해요.', better: 'My head hurts and I feel dizzy.' }
+      ],
+      tip: '증상은 "My head hurts and I feel dizzy. I have a stomachache, too."처럼 부위와 함께 말해요.'
+    },
+
+    /* 엄마에게 전화 */
+    callmom: {
+      ok: [
+        { re: /\b(?:can|could|may) i (?:call|phone)\b/ },
+        { re: /\byes please\b|^yes\b|\bplease\b/ },
+        { re: /^(?:no|nope)\b|\bi am okay\b|\bi am fine\b/, neg: true }
+      ],
+      tip: '"Yes, please. Can I call my mom?"처럼 허락을 구하는 문장으로 말해 봐요.'
+    },
+
+    /* 인사하며 헤어지기 */
+    goodbye: {
+      ok: [
+        { re: /\bthank you\b|\bthanks\b/ },
+        { re: /\bsee you (?:tomorrow|next time|later|soon)\b/ },
+        { re: /\bbye\b|\bgoodbye\b/ },
+        { re: /\bi will be better\b|\bi will get better\b/ }
+      ],
+      tip: '"Thank you, Mali. See you tomorrow!"처럼 고마움과 인사를 함께 말해 봐요.'
+    }
+  };
+
+  /* ---------- 어느 질문에나 나오는 흔한 문법 실수 ---------- */
+  var GRAMMAR = [
+    { re: /\bi (?:go |come )?from [a-z]/, tip: '"from" 앞에는 be동사가 필요해요. "I am from Korea."', better: "I'm from Korea." },
+    { re: /\bi have [a-z0-9]+ years?\b/, tip: '나이는 have가 아니라 be동사로 말해요. "I\'m nine years old."', better: "I'm nine years old." },
+    { re: /\bi am (?:very )?like\b/, tip: '"I am like"가 아니라 "I like"예요.', better: 'I like swimming.' },
+    { re: /\bwhat (?:means|is mean|is meaning)\b/, tip: '뜻을 물을 때는 "What does it mean?"이에요.', better: 'What does it mean?' },
+    { re: /\bmy (?:head|leg|arm|stomach|tummy|throat) (?:is )?(?:hurt|pain|paining|ache)\b/, tip: '"My head hurts."처럼 hurt에 s를 붙여요.', better: 'My head hurts.' },
+    { re: /\bi (?:am|have) (?:a |an )?allerg(?:y|ies)\b/, tip: '알레르기는 형용사 allergic을 써요. "I am allergic to peanuts."', better: "I'm allergic to peanuts." },
+    { re: /\bi am agree\b/, tip: '"I agree."가 맞아요. agree는 동사라서 am을 쓰지 않아요.', better: 'I agree.' },
+    { re: /\bit (?:very|too) (?:spicy|hot|good|delicious|big|small|easy|hard)\b/, tip: 'be동사를 빠뜨렸어요. "It is very spicy."처럼 is를 넣어요.', better: 'It is a little spicy, but delicious.' },
+    { re: /\byou are (?:okay|all right)\b/, tip: '물어볼 때는 "Are you okay?"처럼 be동사를 앞에 둬요.', better: 'Are you okay?' },
+    { re: /\bhow old you are\b/, tip: '"How old are you?"처럼 be동사가 앞에 와요.', better: 'How old are you?' },
+    { re: /\bi want (?:go )?(?:to )?(?:the )?(?:toilet|restroom|bathroom)\b/, tip: '"I want toilet."은 어색해요. "May I go to the restroom?"이 정확해요.', better: 'May I go to the restroom, please?' },
+    { re: /\bi like (?:play|swim|draw|read|run|sing|dance|eat|cook|jump|ride|watch|listen|paint|write)\b/, tip: 'like 뒤에는 -ing를 써요. "I like playing soccer." ("I like to play soccer."도 돼요.)', better: 'I like playing soccer.' },
+    { re: /\bi like (?:dog|cat|apple|banana|book|ball|cookie|car|bird|rabbit)\b/, tip: '셀 수 있는 것은 복수로! "I like dogs." 한 마리면 "I like a dog."', better: 'I like dogs.' },
+    { re: /\bi no (?:have|like|know)\b|\bi not (?:have|like|know)\b/, tip: '부정은 "I don\'t + 동사"로 말해요. "I don\'t have a pencil."', better: "I don't have a pencil." }
+  ];
+
+  function tryBranches(list, norm) {
+    if (!list) return null;
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (!b || !b.re) continue;
+      var m = b.re.exec(norm);
+      if (!m) continue;
+      if (b.check && !b.check(m)) continue;
+      return { branch: b, m: m };
+    }
+    return null;
+  }
+
+  function genOf(turn) {
+    var g = turn.gen || {}, good = goodChoiceOf(turn);
+    return {
+      en: g.en || (good ? good.reply : ''),
+      ko: g.ko || (good ? good.replyKo : ''),
+      negEn: g.negEn || '',
+      negKo: g.negKo || ''
+    };
+  }
+
+  function goodVerdict(branch, turn, spec, m) {
+    var g = genOf(turn), good = goodChoiceOf(turn);
+    var neg = !!(branch && branch.neg);
+    var xEn = '', xKo = '';
+    if (m) {
+      if (spec && spec.x) xEn = spec.x(m) || '';
+      if (spec && spec.xKo) xKo = spec.xKo(m) || '';
+      if (!xEn && m[1]) { xEn = cap(firstSeg(m[1])); xKo = xKo || xEn; }
+    }
+    var reply = (branch && branch.r) || (neg && g.negEn ? g.negEn : g.en) || (good ? good.reply : '');
+    var replyKo = (branch && branch.rk) || (neg && g.negKo ? g.negKo : g.ko) || (good ? good.replyKo : '');
+    var ko = '';
+    if (branch && branch.ko) ko = branch.ko(m);
+    else if (spec && spec.ko) ko = spec.ko(m);
+    return {
+      kind: 'good',
+      reply: fillTpl(reply, xEn),
+      replyKo: fillTpl(replyKo, xKo || xEn),
+      ko: ko || ''
+    };
+  }
+
+  function badVerdict(rule, turn) {
+    var good = goodChoiceOf(turn);
+    return {
+      kind: 'retry',
+      tip: rule.tip || '조금만 더! 아래 보기를 참고해서 다시 말해 볼까요?',
+      better: rule.better || (good ? good.en : ''),
+      betterKo: (good ? good.ko : '')
+    };
+  }
+
+  /* 말한 문장을 판정합니다. good 이면 다음 대화로, retry 면 보기와 함께 힌트를 줍니다. */
+  function evaluateUtterance(text, turn) {
+    var norm = normalizeSpeech(text);
+    var said = norm ? norm.split(' ') : [];
+    if (!said.length) return { kind: 'unclear' };
+
+    /* ① 보기 문장을 그대로 말했는지 (정확히 말하면 그 보기의 대답을 그대로 씀) */
+    var legacy = judgeSpeech(text, turn);
+    if ((legacy.kind === 'good' || legacy.kind === 'retry') && legacy.choice && legacy.score >= 0.86) {
+      var ch = legacy.choice;
+      if (ch.good) return { kind: 'good', reply: ch.reply, replyKo: ch.replyKo, ko: ch.ko || '' };
+      return { kind: 'retry', tip: ch.tip, better: (goodChoiceOf(turn) || {}).en || '', betterKo: (goodChoiceOf(turn) || {}).ko || '' };
+    }
+
+    /* ② 질문의 패턴에 맞는 문장인지 */
+    var spec = turn.pt && PATTERNS[turn.pt];
+    if (spec) {
+      if (spec.run) {
+        var out = spec.run(norm, said, turn);
+        if (out) {
+          if (out.kind === 'good') {
+            var g = genOf(turn);
+            out.reply = out.reply || g.en;
+            out.replyKo = out.replyKo || g.ko;
+          }
+          return out;
+        }
+      }
+      var hit = tryBranches(spec.ok, norm);
+      if (hit) return goodVerdict(hit.branch, turn, spec, hit.m);
+      var miss = tryBranches(spec.bad, norm);
+      if (miss) return badVerdict(miss.branch, turn);
+    }
+
+    /* ③ 어느 질문에나 나오는 흔한 문법 실수 */
+    for (var i = 0; i < GRAMMAR.length; i++) {
+      if (GRAMMAR[i].re.test(norm)) return badVerdict(GRAMMAR[i], turn);
+    }
+
+    /* ④ 한두 낱말만 말했을 때 */
+    if (said.length <= 2) {
+      var good2 = goodChoiceOf(turn);
+      return {
+        kind: 'retry',
+        tip: (spec && spec.tip) || '한 단어보다 문장으로 말해 봐요. 아래 보기를 참고해도 좋아요.',
+        better: good2 ? good2.en : '',
+        betterKo: good2 ? good2.ko : ''
+      };
+    }
+
+    return { kind: 'unclear' };
+  }
+
+  /* 개발 확인용: 말한 문장을 직접 넣어 판정해 볼 수 있게 열어 둡니다 (테스트에서만 씀) */
+  window.PODI_EVAL = { evaluate: evaluateUtterance };
+
   function prettyHeard(text) {
     var t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
     if (!t) return '';
@@ -355,6 +922,43 @@
 
   function clearVoiceTimer() {
     if (voice.timer) { clearTimeout(voice.timer); voice.timer = null; }
+  }
+
+  /* ---------- 스피커 → 마이크 순서 지키기 ---------- */
+  /* 포디 말소리가 아직 나오고 있으면 마이크를 바로 켜지 않습니다.
+     말이 끝난 뒤 약 0.45초를 기다려서, 폰 스피커 소리가 마이크에 잡히지 않게 해요. */
+  var LISTEN_GUARD_MS = 460;
+  function synthBusy() {
+    try { return !!(synth && (synth.speaking || synth.pending)); } catch (e) { return false; }
+  }
+
+  function listenAfterSpeech() {
+    if (!voiceOn() || !dlg.stage) return;
+    var started = Date.now();
+    clearVoiceTimer();
+    (function tick() {
+      voice.timer = null;
+      if (!voiceOn() || $('#view-dialogue').hidden || voice.listening) return;
+      if (dlg.phase !== 'ask' && dlg.phase !== 'retry') return;
+      if (synthBusy() && (Date.now() - started) < 6000) { voice.timer = setTimeout(tick, 120); return; }
+      voice.timer = setTimeout(function () {
+        voice.timer = null;
+        if (!voiceOn() || voice.listening) return;
+        if (dlg.phase !== 'ask' && dlg.phase !== 'retry') return;
+        startListen();
+      }, LISTEN_GUARD_MS);
+    })();
+  }
+
+  /* 두 번 못 알아들었으면 보기(한글 뜻 포함)를 저절로 펼칩니다 */
+  function revealHelp() {
+    if (!dlg.stage || $('#view-dialogue').hidden) return;
+    if (dlg.phase !== 'ask') return;
+    if (dlg.showChoices && dlg.koForce) return;
+    dlg.showChoices = true;
+    dlg.koForce = true;
+    renderDialogue();
+    paintVoice();
   }
 
   /* ---------- 인식기 ---------- */
@@ -430,16 +1034,17 @@
       voice.interim = '';
       if (voice.want && !voice.done) {
         voice.silent++;
-        if (voice.silent <= 2) {
+        if (voice.silent < 2) {
           clearVoiceTimer();
           voice.timer = setTimeout(function () {
             voice.timer = null;
             if (voice.want && !voice.listening) startListen(true);
-          }, 420);
+          }, 460);
         } else {
           voice.want = false;
           voice.state = 'idle';
-          toast('다시 🎤 를 눌러 말해 볼까요?');
+          revealHelp();   /* 두 번 못 알아들었으면 보기를 펼쳐요 */
+          toast('말이 잘 안 들렸어요. 아래 보기를 눌러서 이어가도 돼요');
         }
       } else if (!wasListening) {
         /* 시작하지 못하고 바로 끝난 경우 */
@@ -458,6 +1063,8 @@
     if (state.settings.mic === false) { toast('마이크가 꺼져 있어요 · 위 🎤 로 켜 주세요'); return; }
     if (!dlg.stage || $('#view-dialogue').hidden) return;
     if (voice.listening) return;
+    /* 포디 목소리가 아직 나오고 있으면 그것이 끝난 뒤에 듣기 시작해요 */
+    if (synthBusy()) { listenAfterSpeech(); return; }
     var rec = ensureRec();
     if (!rec) return;
     if (!isRestart) { voice.silent = 0; voice.heard = ''; }
@@ -512,9 +1119,9 @@
     voice.heard = prettyHeard(rawText);
     voice.state = 'heard';
 
-    var verdict = judgeSpeech(rawText, turn);
-    if (verdict.kind === 'good') goodFromVoice(turn, verdict.choice, voice.heard);
-    else retryFromVoice(turn, verdict.choice, voice.heard);
+    var verdict = evaluateUtterance(rawText, turn);
+    if (verdict.kind === 'good') goodFromVoice(turn, verdict, voice.heard);
+    else retryFromVoice(turn, verdict, voice.heard);
   }
 
   function goodChoiceOf(turn) {
@@ -522,13 +1129,15 @@
     return null;
   }
 
-  function goodFromVoice(turn, ch, heard) {
+  function goodFromVoice(turn, v, heard) {
     dlg.phase = 'good';
-    dlg.reply = ch.reply;
-    dlg.replyKo = ch.replyKo;
+    dlg.reply = v.reply;
+    dlg.replyKo = v.replyKo;
     dlg.heard = heard;
     dlg.fromVoice = true;
-    dlg.history.push({ speaker: turn.speaker, npc: turn.npc, chosen: heard, chosenKo: ch.ko });
+    dlg.showChoices = false;
+    dlg.koForce = false;
+    dlg.history.push({ speaker: turn.speaker, npc: turn.npc, chosen: heard, chosenKo: v.ko || '' });
     sfxGood();
     bumpToday('talk', 0);
     clearAdvance();
@@ -536,7 +1145,7 @@
     renderDialogue();
     voice.state = 'wait';
     paintVoice();
-    speak(ch.reply, function () {
+    speak(v.reply, function () {
       if (dlg.phase !== 'good') return;
       voice.state = 'idle';
       paintVoice();
@@ -544,15 +1153,18 @@
     });
   }
 
-  function retryFromVoice(turn, ch, heard) {
+  function retryFromVoice(turn, v, heard) {
     var good = goodChoiceOf(turn);
     dlg.phase = 'retry';
     dlg.heard = heard;
     dlg.fromVoice = true;
-    dlg.tip = (ch && ch.tip) ? ch.tip : '조금만 더! 아래 좋은 표현을 한 번 따라 말해 볼까요?';
-    dlg.better = good ? good.en : '';
-    dlg.betterKo = good ? good.ko : '';
+    dlg.tip = (v && v.tip) || '조금만 더! 아래 보기를 보고 하나 골라도 돼요.';
+    dlg.better = (v && v.better) || (good ? good.en : '');
+    dlg.betterKo = (v && v.betterKo) || (good ? good.ko : '');
     dlg.tries = (dlg.tries || 0) + 1;
+    /* 못 알아들었거나 문법이 틀렸으면 보기를 바로 펼칩니다. 이때 한글 뜻은 항상 같이 보여 줘요. */
+    dlg.showChoices = true;
+    dlg.koForce = true;
     sfxSoft();
     renderDialogue();
     voice.state = 'wait';
@@ -562,15 +1174,8 @@
       if (dlg.phase !== 'retry') return;
       voice.state = 'idle';
       paintVoice();
-      if (voiceOn() && dlg.tries < 3) {
-        dlg.tries++;
-        /* 스피커 소리가 마이크에 잡히지 않게 잠깐 쉬었다가 다시 듣기 */
-        clearVoiceTimer();
-        voice.timer = setTimeout(function () {
-          voice.timer = null;
-          if (dlg.phase === 'retry' && voiceOn()) startListen();
-        }, 700);
-      }
+      /* 스피커 소리가 마이크에 잡히지 않게 잠깐 쉬었다가 다시 듣기 */
+      if (voiceOn() && dlg.tries < 3) listenAfterSpeech();
     });
   }
 
@@ -780,7 +1385,7 @@
   }
 
   /* ---------------------------------------------------------- 대화 퀘스트 */
-  var dlg = { stage: null, turnIndex: 0, phase: 'ask', history: [], tries: 0, heard: '', fromVoice: false, showChoices: false, advanceTimer: null };
+  var dlg = { stage: null, turnIndex: 0, phase: 'ask', history: [], tries: 0, heard: '', fromVoice: false, showChoices: false, koForce: false, advanceTimer: null };
 
   function clearAdvance() {
     if (dlg.advanceTimer) { clearTimeout(dlg.advanceTimer); dlg.advanceTimer = null; }
@@ -804,6 +1409,7 @@
     dlg.fromVoice = false;
     dlg.tries = 0;
     dlg.showChoices = false;
+    dlg.koForce = false;
     voice.heard = '';
     voice.state = 'idle';
     voice.silent = 0;
@@ -818,7 +1424,7 @@
     if (!st) return;
     stopListen();
     clearAdvance();
-    dlg = { stage: st, turnIndex: 0, phase: 'ask', history: [], tries: 0, heard: '', fromVoice: false, showChoices: false, advanceTimer: null };
+    dlg = { stage: st, turnIndex: 0, phase: 'ask', history: [], tries: 0, heard: '', fromVoice: false, showChoices: false, koForce: false, advanceTimer: null };
     voice.heard = ''; voice.state = 'idle'; voice.silent = 0;
     $('#dlgImg').src = st.image;
     $('#dlgImg').alt = st.title + ' 그림';
@@ -850,11 +1456,7 @@
     if (!voiceOn()) return;
     if (voice.armed) {
       voice.silent = 0;
-      clearVoiceTimer();
-      voice.timer = setTimeout(function () {
-        voice.timer = null;
-        if (dlg.phase === 'ask' && voiceOn() && !voice.listening) startListen();
-      }, 350);
+      listenAfterSpeech();
     } else {
       var e = vEl();
       if (e.btn) {
@@ -893,6 +1495,33 @@
     sp.addEventListener('click', function () { speak(en); });
     d.appendChild(sp);
     return d;
+  }
+
+  /* 도와주는 보기 카드 : 한글 뜻을 항상 같이 보여 줍니다 (위 한글 단추와 상관없이) */
+  function helpChoices(turn, forceKo) {
+    var box = el('div', 'help-choices' + (forceKo ? ' force-ko' : ''));
+    var head = el('div', 'hc-head');
+    head.innerHTML = '<b>이렇게 말해 볼까요?</b><span>뜻을 보고 하나를 눌러도 다음으로 넘어가요</span>';
+    box.appendChild(head);
+    var wrap = el('div', 'choices');
+    var labels = ['A', 'B', 'C', 'D'];
+    turn.choices.forEach(function (ch, i) {
+      var b = el('button', 'choice' + (ch.good ? ' good' : ''));
+      b.type = 'button';
+      b.innerHTML =
+        '<span class="k">' + labels[i] + '</span>' +
+        '<span class="t"><span class="en">' + esc(ch.en) + '</span>' +
+        ((forceKo || state.settings.ko) ? '<span class="ko">' + esc(ch.ko) + '</span>' : '') + '</span>' +
+        '<span class="speak-btn" role="button" aria-label="듣기">🔊</span>';
+      b.querySelector('.speak-btn').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        speak(ch.en);
+      });
+      b.addEventListener('click', function () { choose(turn, ch, false); });
+      wrap.appendChild(b);
+    });
+    box.appendChild(wrap);
+    return box;
   }
 
   function renderDialogue() {
@@ -970,17 +1599,15 @@
       fb.querySelector('.fb-better').appendChild(listen);
       acts.appendChild(fb);
 
+      /* 도와주는 보기: 한글 뜻을 항상 같이 보여 줘서 아이가 바로 고르고 넘어갈 수 있어요 */
+      acts.appendChild(helpChoices(turn, true));
+
       if (voiceOn()) {
         var againMic = el('button', 'btn btn-primary btn-wide', '🎤 다시 말해 볼래요');
         againMic.type = 'button';
         againMic.addEventListener('click', function () { startListen(); });
         acts.appendChild(againMic);
       }
-
-      var again = el('button', 'btn btn-sun btn-wide', '👀 보기에서 다시 고르기');
-      again.type = 'button';
-      again.addEventListener('click', function () { dlg.phase = 'ask'; dlg.heard = ''; renderDialogue(); paintVoice(); });
-      acts.appendChild(again);
 
       var sayIt = el('button', 'btn btn-ghost btn-wide', '이렇게 말하고 넘어가기');
       sayIt.type = 'button';
@@ -998,36 +1625,19 @@
           (dlg.heard ? '<b class="ah-heard">' + esc(dlg.heard) + '</b>' : '');
         acts.appendChild(hint);
       }
-      var wrap = el('div', 'choices');
-      var labels = ['A', 'B', 'C', 'D'];
-      turn.choices.forEach(function (ch, i) {
-        var b = el('button', 'choice');
-        b.type = 'button';
-        b.innerHTML =
-          '<span class="k">' + labels[i] + '</span>' +
-          '<span class="t"><span class="en">' + esc(ch.en) + '</span>' +
-          (state.settings.ko ? '<span class="ko">' + esc(ch.ko) + '</span>' : '') + '</span>' +
-          '<span class="speak-btn" role="button" aria-label="듣기">🔊</span>';
-        var listener = b.querySelector('.speak-btn');
-        listener.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          speak(ch.en);
-        });
-        b.addEventListener('click', function () { choose(turn, ch, false); });
-        wrap.appendChild(b);
-      });
-      if (voiceMode && !dlg.showChoices) wrap.hidden = true;
+      var showCh = !voiceMode || dlg.showChoices;
+      if (showCh) acts.appendChild(helpChoices(turn, dlg.koForce));
       if (voiceMode) {
         var tgl = el('button', 'btn btn-ghost btn-wide pick-toggle', dlg.showChoices ? '🙈 보기 접기' : '👀 보기에서 골라도 돼요');
         tgl.type = 'button';
         tgl.addEventListener('click', function () {
           dlg.showChoices = !dlg.showChoices;
+          dlg.koForce = false;
           renderDialogue();
           paintVoice();
         });
         acts.appendChild(tgl);
       }
-      acts.appendChild(wrap);
     }
 
     /* 마지막 말풍선이 보이게 (음성 바에 가리지 않게) */
@@ -1037,8 +1647,9 @@
       if (panelScrolls) panel.scrollTop = 0;
     } else {
       var fb = document.querySelector('#dlgActions .feedback');
-      var target = fb || $('#dlgActions');
-      try { target.scrollIntoView({ block: fb ? 'center' : 'end', inline: 'nearest' }); } catch (e) { /* 무시 */ }
+      var hc = document.querySelector('#dlgActions .help-choices');
+      var target = hc || fb || $('#dlgActions');
+      try { target.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) { /* 무시 */ }
       var barBox = document.querySelector('.voice-bar');
       var limit = (barBox && !barBox.hidden) ? barBox.getBoundingClientRect().top : window.innerHeight;
       var tRect = target.getBoundingClientRect();
@@ -1063,6 +1674,8 @@
       dlg.replyKo = ch.replyKo;
       dlg.heard = '';
       dlg.fromVoice = false;
+      dlg.showChoices = false;
+      dlg.koForce = false;
       dlg.history.push({
         speaker: turn.speaker, npc: turn.npc, chosen: ch.en, chosenKo: ch.ko
       });
@@ -1088,9 +1701,14 @@
         for (var i = 0; i < turn.choices.length; i++) if (turn.choices[i].good) return turn.choices[i].en;
         return '';
       })();
-      dlg.betterKo = '';
+      dlg.betterKo = (function () {
+        for (var i = 0; i < turn.choices.length; i++) if (turn.choices[i].good) return turn.choices[i].ko;
+        return '';
+      })();
       dlg.heard = '';
       dlg.fromVoice = false;
+      dlg.showChoices = true;
+      dlg.koForce = true;
       sfxSoft();
       if (!forced) speak(ch.en);
       renderDialogue();
