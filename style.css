@@ -597,7 +597,8 @@ body.locked{overflow:hidden;}
   .match-board{gap:7px;}
   .mcard{padding:9px 10px; min-height:56px;}
   .chip{padding:7px 10px; font-size:12px;}
-  .chip-mic{padding:7px 9px; font-size:14px;}
+  .chip-mic{display:none;} /* 폰에서는 대화 화면의 마이크 버튼으로 켜고 끔 */
+  .brand-text h1{font-size:15px;}
   .brand-icon{width:32px; height:32px;}
   .voice-bar{gap:9px; padding:8px 8px 8px 6px; border-radius:16px;}
   .mic-btn{width:50px; height:50px;}
@@ -605,6 +606,16 @@ body.locked{overflow:hidden;}
   .voice-status{font-size:12px;}
   .voice-heard{font-size:12.2px;}
   .voice-skip{width:28px; height:28px; font-size:12px;}
+}
+
+/* 아주 좃은 폰: 제목이 잘리지 않게 치수를 줄임 */
+@media (max-width:380px){
+  .brand-text h1{font-size:13.5px; letter-spacing:-.5px;}
+  .brand-text p{font-size:10.5px;}
+  .brand-icon{width:28px; height:28px; border-radius:10px;}
+  .chip{padding:6px 8px; font-size:11px; min-height:34px;}
+  .icon-btn{width:36px; height:36px;}
+  .topbar{gap:8px;}
 }
 
 /* 높이가 짧은 가로 화면(폰 가로 등): 잠금 화면을 좌우 2단으로 */

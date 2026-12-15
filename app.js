@@ -314,7 +314,7 @@
 
   function voiceStatusText() {
     if (!voice.supported) return '이 브라우저는 말 알아듣기를 지원하지 않아요';
-    if (state.settings.mic === false) return '마이크가 꺼져 있어요 · 위 🎤 로 켜기';
+    if (state.settings.mic === false) return '마이크가 꺼져 있어요 · 🎤 를 누르면 켜져요';
     if (voice.state === 'wait') return '포디가 말하고 있어요. 잠깐만 기다려요';
     if (voice.listening) return voice.interim ? '듣는 중…' : '듣고 있어요. 영어로 말해 봐요';
     if (voice.state === 'heard' && voice.heard) return '잘 들었어요';
@@ -345,7 +345,7 @@
         e.note.textContent = '마이크를 못 쓰는 브라우저예요. 보기(A·B·C)를 눌러서 그대로 이어가면 돼요.';
       } else if (!voiceOn()) {
         e.note.hidden = false;
-        e.note.textContent = '보기를 눌러서 이어가도 돼요. 위 🎤 를 누르면 다시 말로 대답할 수 있어요.';
+        e.note.textContent = '보기를 눌러서 이어가도 돼요. 마이크 버튼을 누르면 다시 말로 대답할 수 있어요.';
       } else {
         e.note.hidden = true;
         e.note.textContent = '';
