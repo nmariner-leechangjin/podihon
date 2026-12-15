@@ -226,6 +226,59 @@ small{font-weight:600;}
 }
 .dlg-scene p{font-size:12.5px; font-weight:600; line-height:1.45; text-shadow:0 1px 3px rgba(0,0,0,.35);}
 
+/* 말하는 사람 PiP — 그림 오른쪽 위 작은 화상창 */
+.pip{
+  position:absolute; z-index:6; top:10px; right:10px;
+  width:clamp(66px, 17vw, 104px); pointer-events:none;
+  transition:transform .2s ease;
+}
+.pip-frame{
+  position:relative; aspect-ratio:3/4; border-radius:16px; overflow:hidden;
+  border:2.5px solid rgba(255,255,255,.92); background:#EAF6FF;
+  box-shadow:0 6px 18px rgba(16,52,75,.30);
+  transition:box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+}
+.pip-pic{position:absolute; inset:0;}
+.pip-pic svg,.pip-pic img{width:100%; height:100%; display:block; object-fit:cover;}
+.pip-pic img{object-position:center 32%;}
+.pip-name{
+  position:absolute; left:0; right:0; bottom:0; padding:9px 4px 3px;
+  font-size:10px; font-weight:900; letter-spacing:-.2px; color:#fff; text-align:center;
+  background:linear-gradient(180deg, rgba(12,38,55,0) 0%, rgba(12,38,55,.80) 60%);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.pip-wave{
+  position:absolute; top:5px; left:50%; transform:translateX(-50%);
+  display:flex; gap:2.5px; align-items:center; justify-content:center;
+  height:14px; padding:0 5px; border-radius:999px;
+  background:rgba(12,38,55,.42); box-shadow:0 1px 5px rgba(0,0,0,.25);
+  opacity:0; transition:opacity .18s ease;
+}
+.pip-wave i{
+  width:2.5px; height:4px; border-radius:2px; background:#fff; display:block;
+}
+/* 말하는 중: 초록 테두리 · 살짝 숨쉬는 움직임 · 소리 막대 */
+.pip[data-mode="speak"] .pip-frame{
+  border-color:#57CE8B;
+  box-shadow:0 0 0 3px rgba(87,206,139,.40), 0 8px 22px rgba(16,52,75,.32);
+  animation:pipBreathe 1.7s ease-in-out infinite;
+}
+.pip[data-mode="speak"] .pip-pic{animation:pipBob .85s ease-in-out infinite;}
+.pip[data-mode="speak"] .pip-wave{opacity:1;}
+.pip[data-mode="speak"] .pip-wave i{animation:pipWave .78s ease-in-out infinite;}
+.pip[data-mode="speak"] .pip-wave i:nth-child(2){animation-delay:.11s;}
+.pip[data-mode="speak"] .pip-wave i:nth-child(3){animation-delay:.22s;}
+.pip[data-mode="speak"] .pip-wave i:nth-child(4){animation-delay:.33s;}
+/* 포디가 듣는 중: 노란 테두리 */
+.pip[data-mode="listen"] .pip-frame{
+  border-color:#FFC94A;
+  box-shadow:0 0 0 3px rgba(255,201,74,.42), 0 8px 22px rgba(16,52,75,.30);
+  animation:pipBreathe 2.4s ease-in-out infinite;
+}
+@keyframes pipBreathe{0%,100%{transform:scale(1);}50%{transform:scale(1.035);}}
+@keyframes pipWave{0%,100%{height:3px;}50%{height:9px;}}
+@keyframes pipBob{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-1.6%) scale(1.02);}}
+
 .dlg-panel{
   border-radius:var(--radius); background:#fff; border:2px solid var(--line);
   box-shadow:var(--shadow); padding:14px; display:flex; flex-direction:column; gap:12px; min-width:0;
@@ -313,6 +366,12 @@ small{font-weight:600;}
 .btn-wide{width:100%;}
 .btn-row{display:flex; gap:9px; flex-wrap:wrap;}
 .btn-row .btn{flex:1 1 140px;}
+
+.chip-mic{font-size:15px; line-height:1; padding:7px 11px;}
+
+/* 말하기 속도 3단계 · 이모지 + 말 */
+.chip-speed{display:inline-flex; align-items:center; gap:5px; white-space:nowrap; letter-spacing:-.2px;}
+.chip-speed .chip-ico{font-size:13px; line-height:1;}
 
 /* ---------------- VOICE (음성 인식) ---------------- */
 .chip-mic{font-size:15px; line-height:1; padding:7px 11px;}
@@ -606,6 +665,8 @@ body.locked{overflow:hidden;}
   .match-board{gap:7px;}
   .mcard{padding:9px 10px; min-height:56px;}
   .chip{padding:7px 10px; font-size:12px;}
+  .chip-speed{gap:4px; padding:7px 9px;}
+  .chip-speed .chip-ico{font-size:12px;}
   .chip-mic{display:none;} /* 폰에서는 대화 화면의 마이크 버튼으로 켜고 끔 */
   .brand-text h1{font-size:15px;}
   .brand-icon{width:32px; height:32px;}
@@ -622,7 +683,10 @@ body.locked{overflow:hidden;}
   .brand-text h1{font-size:13.5px; letter-spacing:-.5px;}
   .brand-text p{font-size:10.5px;}
   .brand-icon{width:28px; height:28px; border-radius:10px;}
+  .pip{width:clamp(58px, 19vw, 76px);}
   .chip{padding:6px 8px; font-size:11px; min-height:34px;}
+  .chip-speed{gap:3px; padding:6px 7px;}
+  .chip-speed .chip-ico{font-size:11px;}
   .icon-btn{width:36px; height:36px;}
   .topbar{gap:8px;}
 }
@@ -654,6 +718,10 @@ body.locked{overflow:hidden;}
   .dlg-actions .btn{min-height:44px; padding:10px 14px;}
   .dlg-media img{height:clamp(110px, 34vh, 240px);}
   .dlg-scene{padding:14px 10px 8px;}
+  .pip{width:clamp(50px, 8.5vw, 72px); top:8px; right:8px;}
+  .pip-frame{border-radius:12px; border-width:2px;}
+  .pip-name{font-size:8.5px; padding:7px 3px 2px;}
+  .pip-wave{height:12px; top:4px; padding:0 4px;}
   .dlg-scene p{display:none;}
   .view{padding-top:10px;}
   .dlg-head{display:none;}

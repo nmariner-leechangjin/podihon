@@ -27,7 +27,7 @@ window.PODI_WEEKS['week1'] = {
       place: '교실 Classroom',
       emoji: '🏫',
       image: 'assets/stage1.jpg',
-      scene: '새 학기 첫날 아침. 선생님이 포디를 반 친구들에게 소개해요. 태국 친구 말리, 인도 친구 다라, 여러 나라 친구들이 궁금한 얼굴로 쳐다봐요.',
+      scene: '새 학기 첫날 아침. 교실 창밖으로는 햇살 좋은 리조트 수영장과 아침 식사 테라스가 보여요. 선생님이 포디를 반 친구들에게 소개해요. 태국 친구 말리, 인도 친구 다라, 여러 나라 친구들이 궁금한 얼굴로 쳐다봐요.',
       learn: ['I\'m Podi.', 'I\'m from Korea.', 'I\'m nine years old.', 'Nice to meet you!'],
       turns: [
         {

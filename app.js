@@ -28,9 +28,29 @@
       .replace(/"/g, '&quot;');
   };
 
+  /* ---------------------------------------------------------- 말하기 속도 3단계
+     느리게 → 보통 → 빠르게 (누를 때마다 한 단계씩) */
+  var SPEEDS = [
+    { id: 'slow', rate: 0.68, label: '느리게', icon: '🐢', toast: '천천히 또박또박 읽어 줄게요 🐢' },
+    { id: 'normal', rate: 0.9, label: '보통', icon: '🙂', toast: '보통 속도로 읽어요 🙂' },
+    { id: 'fast', rate: 1.12, label: '빠르게', icon: '⚡', toast: '원어민처럼 빠르게 읽어 줄게요 ⚡' }
+  ];
+  function speedIndex() {
+    var id = state.settings.speed;
+    for (var i = 0; i < SPEEDS.length; i++) if (SPEEDS[i].id === id) return i;
+    return 1;
+  }
+  function speed() { return SPEEDS[speedIndex()]; }
+  function nextSpeed() {
+    var n = SPEEDS[(speedIndex() + 1) % SPEEDS.length];
+    state.settings.speed = n.id;
+    delete state.settings.slow; /* 예전 설정값은 지웁니다 */
+    return n;
+  }
+
   /* ---------------------------------------------------------- 저장소 */
   function defaultState() {
-    return { v: 1, settings: { ko: true, slow: false, auto: true, mic: true }, days: [], weeks: {}, today: null };
+    return { v: 1, settings: { ko: true, speed: 'normal', auto: true, mic: true }, days: [], weeks: {}, today: null };
   }
   var state = loadState();
 
@@ -42,7 +62,12 @@
       if (!s || typeof s !== 'object') return defaultState();
       var d = defaultState();
       s.v = d.v;
-      s.settings = Object.assign(d.settings, s.settings || {});
+      var rawSettings = (s.settings && typeof s.settings === 'object') ? s.settings : {};
+      var hadSpeed = rawSettings.speed === 'slow' || rawSettings.speed === 'normal' || rawSettings.speed === 'fast';
+      s.settings = Object.assign(d.settings, rawSettings);
+      /* 예전 버전(천천히 ON/OFF) 저장값을 3단계로 옮깁니다 */
+      if (!hadSpeed) s.settings.speed = rawSettings.slow ? 'slow' : 'normal';
+      delete s.settings.slow;
       s.weeks = s.weeks || {};
       s.days = Array.isArray(s.days) ? s.days : [];
       return s;
@@ -111,36 +136,87 @@
 
   /* ---------------------------------------------------------- 음성 (TTS) */
   var synth = window.speechSynthesis || null;
-  var voices = [];
+  var voices = [];           /* 영어 목소리 후보 (좋은 순) */
+  var kidPool = [];          /* 아이들에게 쓸 목소리 */
+  var adultPool = [];        /* 선생님·어른에게 쓸 목소리 */
   var bestVoice = null;
   var speakGen = 0;          /* 말이 겹칠 때 예전 말의 콜백이 따라오지 않게 */
   var speakFallback = null;
 
-  function pickVoice() {
-    if (!synth) return null;
-    voices = synth.getVoices() || [];
-    if (!voices.length) return null;
-    var score = function (v) {
-      var s = 0, n = (v.name || '').toLowerCase(), l = (v.lang || '').toLowerCase();
-      if (l.indexOf('en') !== 0) return -100;
-      if (l === 'en-us') s += 6; else if (l === 'en-gb') s += 5; else if (l === 'en-au') s += 4; else s += 2;
-      if (/google/.test(n)) s += 4;
-      if (/samantha|zira|aria|jenny|female|karen|moira|tessa/.test(n)) s += 3;
-      if (v.localService) s += 2;
-      return s;
-    };
-    var sorted = voices.slice().sort(function (a, b) { return score(b) - score(a); });
-    return score(sorted[0]) > 0 ? sorted[0] : null;
+  function voiceScore(v) {
+    var s = 0, n = (v.name || '').toLowerCase(), l = (v.lang || '').toLowerCase();
+    if (l.indexOf('en') !== 0) return -100;
+    if (l === 'en-us') s += 6; else if (l === 'en-gb') s += 5; else if (l === 'en-au') s += 4; else s += 2;
+    if (/google/.test(n)) s += 4;
+    if (/samantha|zira|aria|jenny|female|karen|moira|tessa|susan|fiona|sara/.test(n)) s += 3;
+    if (/male|daniel|alex|fred|rishi|george|david|mark|guy/.test(n)) s += 1;
+    if (v.localService) s += 2;
+    return s;
+  }
+  function isMaleish(v) {
+    return /male|daniel|alex|fred|rishi|george|david|mark|guy/.test((v.name || '').toLowerCase());
+  }
+  function refreshVoices() {
+    if (!synth) { voices = []; kidPool = []; adultPool = []; bestVoice = null; return; }
+    try { voices = (synth.getVoices() || []).filter(function (v) { return voiceScore(v) > 0; }); }
+    catch (e) { voices = []; }
+    voices.sort(function (a, b) { return voiceScore(b) - voiceScore(a); });
+    bestVoice = voices[0] || null;
+    /* 아이 목소리: 밝은 여성 목소리 우선 / 어른 목소리: 남성·차분한 목소리 우선 */
+    kidPool = voices.filter(function (v) { return !isMaleish(v); });
+    if (!kidPool.length) kidPool = voices.slice();
+    adultPool = voices.filter(isMaleish).concat(voices.filter(function (v) { return !isMaleish(v); }));
   }
   if (synth) {
-    bestVoice = pickVoice();
-    synth.addEventListener && synth.addEventListener('voiceschanged', function () { bestVoice = pickVoice(); });
-    synth.onvoiceschanged = function () { bestVoice = pickVoice(); };
+    refreshVoices();
+    var onVoices = function () { refreshVoices(); };
+    try { synth.addEventListener && synth.addEventListener('voiceschanged', onVoices); } catch (e) { /* 무시 */ }
+    synth.onvoiceschanged = onVoices;
   }
 
-  /* speak(text, onEnd) : 다 읽으면 onEnd를 부릅니다.
-     모바일 브라우저에서 onend가 안 오는 경우가 있어서 글자 수로 계산한 예비 타이머도 함께 겁니다. */
-  function speak(text, onEnd) {
+  /* ---------- 말하는 사람별 목소리 ----------
+     같은 기기 목소리라도 음높이(pitch)·속도(rate)·목소리 고르기를 달리해
+     '아이 친구들'과 '선생님·어른'이 다르게 들리도록 합니다.
+     (기기에 녹음된 성우 음성이 아니라 기기 목소리를 변형하는 것이라 한계가 있습니다) */
+  var SPEAKERS = {
+    podi:          { kind: 'kid',   pitch: 1.36, rate: 1.03 },  /* 포디: 밝고 또랑또랑 */
+    mali:          { kind: 'kid',   pitch: 1.30, rate: 1.00 },  /* 말리 */
+    dara:          { kind: 'kid',   pitch: 1.25, rate: 1.02 },  /* 다라 */
+    nok:           { kind: 'kid',   pitch: 1.32, rate: 0.99 },  /* 녹 */
+    theo:          { kind: 'kid',   pitch: 1.16, rate: 1.02 },  /* 테오(남자아이) */
+    leo:           { kind: 'kid',   pitch: 1.20, rate: 1.01 },
+    'ms. anna':    { kind: 'adult', pitch: 0.98, rate: 0.92 },  /* 선생님: 차분하고 또박또박 */
+    teacher:       { kind: 'adult', pitch: 0.98, rate: 0.92 },
+    nurse:         { kind: 'adult', pitch: 1.03, rate: 0.95 },  /* 보건 선생님 */
+    'bus auntie':  { kind: 'adult', pitch: 1.00, rate: 0.96 },  /* 버스 안내 어른 */
+    driver:        { kind: 'adult', pitch: 0.96, rate: 0.96 }
+  };
+  var ADULT_RE = /teacher|nurse|auntie|driver|mom|dad|adult|anna|mr|mrs|ms\b/;
+
+  function speakerKey(who) {
+    var k = String(who == null ? 'podi' : who).toLowerCase().replace(/\s+/g, ' ').trim();
+    return k || 'podi';
+  }
+  /* who: 'podi' | 'Mali' | 'Dara' | 'Ms. Anna' | 'Nurse' … (비우면 포디) */
+  function styleOf(who) {
+    var key = speakerKey(who), s = SPEAKERS[key];
+    if (s) return { name: key, kind: s.kind, pitch: s.pitch, rate: s.rate };
+    var adult = ADULT_RE.test(key);
+    return { name: key, kind: adult ? 'adult' : 'kid', pitch: adult ? 0.99 : 1.28, rate: adult ? 0.94 : 1 };
+  }
+  function voiceFor(style) {
+    var pool = style.kind === 'adult' ? adultPool : kidPool;
+    if (!pool || !pool.length) return bestVoice;
+    if (pool.length === 1 || style.kind === 'adult') return pool[0];
+    if (style.name === 'podi') return pool[0];
+    /* 아이들끼리는 목소리가 여러 개면 서로 다른 목소리를 씁니다 (이름에서 정해 늘 같게) */
+    var h = 0, s = style.name, i;
+    for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;
+    return pool[1 + (h % (pool.length - 1))] || pool[0];
+  }
+
+  /* speak(text, onEnd, who) : 다 읽으면 onEnd를 부릅니다. who = 말하는 사람 */
+  function speak(text, onEnd, who) {
     /* 포디가 말할 때는 마이크를 먼저 끕니다 (스피커 소리를 마이크가 듣지 않게) */
     if (voice.rec && (voice.listening || voice.want)) {
       voice.want = false;
@@ -151,11 +227,13 @@
     }
     var gen = ++speakGen;
     var fired = false;
+    var style = styleOf(who);
     if (speakFallback) { clearTimeout(speakFallback); speakFallback = null; }
     var finish = function () {
       if (fired || gen !== speakGen) return;
       fired = true;
       if (speakFallback) { clearTimeout(speakFallback); speakFallback = null; }
+      pipRest();   /* 말이 끝나면 그림 위 작은 화면도 쉼 */
       if (typeof onEnd === 'function') { try { onEnd(); } catch (e) { /* 무시 */ } }
     };
     var wantCb = typeof onEnd === 'function';
@@ -167,11 +245,12 @@
     }
     try {
       synth.cancel();
+      var v = voiceFor(style);
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = bestVoice ? bestVoice.lang : 'en-US';
-      if (bestVoice) u.voice = bestVoice;
-      u.rate = state.settings.slow ? 0.68 : 0.93;
-      u.pitch = 1.05;
+      u.lang = v ? v.lang : 'en-US';
+      if (v) u.voice = v;
+      u.rate = Math.max(0.5, Math.min(1.8, speed().rate * style.rate));
+      u.pitch = Math.max(0.5, Math.min(1.8, style.pitch));
       u.volume = 1;
       u.onend = finish;
       u.onerror = finish;
@@ -180,10 +259,144 @@
         var est = Math.min(16000, (words * 560) / u.rate + 900);
         speakFallback = setTimeout(finish, est);
       }
+      pipSpeak(style.name);   /* 말하는 사람을 그림 위 작은 화상창에 보여 줍니다 */
       synth.speak(u);
     } catch (e) {
       if (wantCb) speakFallback = setTimeout(finish, 1000);
     }
+  }
+
+  /* ============================================================
+     말하는 사람 PiP (그림 오른쪽 위 작은 화상창)
+     - 지금 말하는 사람의 얼굴과 이름을 보여 주고, 말하는 동안 살아 움직입니다.
+     - 포디는 진짜 포디 그림(assets/icon-192.png)을 씁니다.
+     ============================================================ */
+  var CHARS = {
+    podi:          { name: 'Podi',       photo: true },
+    mali:          { name: 'Mali',       skin: '#F0C39B', hair: '#201B18', style: 'pony',  shirt: '#9CC9EC', bg: ['#FFF4E0', '#FFE3B8'] },
+    dara:          { name: 'Dara',       skin: '#C68B5C', hair: '#1D1916', style: 'braid', shirt: '#9CC9EC', bg: ['#F4F0FF', '#DED4FF'] },
+    nok:           { name: 'Nok',        skin: '#F3CBA6', hair: '#2A2320', style: 'bob',   shirt: '#9CC9EC', bg: ['#E8FBFF', '#C7F0FA'] },
+    theo:          { name: 'Theo',       skin: '#F8D6B4', hair: '#E5C055', style: 'boy',   shirt: '#9CC9EC', bg: ['#EFFAF0', '#C9EFD2'] },
+    leo:           { name: 'Leo',        skin: '#F6D2AF', hair: '#B98B55', style: 'boy',   shirt: '#9CC9EC', bg: ['#FFF1EC', '#FFD9CB'] },
+    'ms. anna':    { name: 'Ms. Anna',   skin: '#F2C7A3', hair: '#3A2A22', style: 'bun',   shirt: '#C7A8D8', bg: ['#FCEFFF', '#EBD5F7'], adult: true },
+    teacher:       { name: 'Teacher',    skin: '#F2C7A3', hair: '#3A2A22', style: 'bun',   shirt: '#C7A8D8', bg: ['#FCEFFF', '#EBD5F7'], adult: true },
+    nurse:         { name: 'Nurse',      skin: '#F3C9A6', hair: '#2C2320', style: 'short', shirt: '#BDEFDC', bg: ['#EDFBF5', '#C6F1E1'], adult: true, cap: true },
+    'bus auntie':  { name: 'Bus Auntie', skin: '#E7B98F', hair: '#241C18', style: 'short', shirt: '#4C7BB4', bg: ['#EAF2FF', '#CBDBF7'], adult: true }
+  };
+
+  function hairSVG(kind, color) {
+    var back = '', front = '';
+    if (kind === 'long') {
+      /* 어깨 아래·팔꿈치까지 내려오는 긴 생머리 */
+      back = '<path d="M22,52 C22,24 33,11 50,11 C67,11 78,24 78,52 L81,133 L64,133 C62,104 61,76 61,52 L39,52 C39,76 38,104 36,133 L19,133 Z" fill="' + color + '"/>';
+      front = '<path d="M30,34 C34,19 66,19 70,34 C64,27 55,25 50,25 C45,25 36,27 30,34 Z" fill="' + color + '"/>';
+    } else if (kind === 'pony') {
+      back = '<path d="M74,40 C89,48 91,76 81,98 C77,76 74,56 69,48 Z" fill="' + color + '"/>' +
+             '<path d="M24,48 C24,23 34,12 50,12 C66,12 76,23 76,48 L76,70 C73,48 63,38 50,38 C37,38 27,48 24,70 Z" fill="' + color + '"/>';
+      front = '<path d="M30,34 C34,19 66,19 70,34 C64,27 55,25 50,25 C45,25 36,27 30,34 Z" fill="' + color + '"/>';
+    } else if (kind === 'braid') {
+      back = '<path d="M24,48 C24,23 34,12 50,12 C66,12 76,23 76,48 L75,68 C72,48 62,38 50,38 C38,38 28,48 26,68 Z" fill="' + color + '"/>' +
+             '<circle cx="74" cy="78" r="6.4" fill="' + color + '"/><circle cx="76" cy="90" r="5.8" fill="' + color + '"/>' +
+             '<circle cx="77" cy="101" r="5" fill="' + color + '"/><circle cx="78" cy="111" r="4.2" fill="' + color + '"/>';
+      front = '<path d="M30,34 C34,19 66,19 70,34 C64,27 55,25 50,25 C45,25 36,27 30,34 Z" fill="' + color + '"/>';
+    } else if (kind === 'bob') {
+      back = '<path d="M25,50 C25,24 34,12 50,12 C66,12 75,24 75,50 L75,72 C73,52 67,42 60,38 L40,38 C33,42 27,52 25,72 Z" fill="' + color + '"/>';
+      front = '<path d="M30,34 C34,19 66,19 70,34 C64,27 55,25 50,25 C45,25 36,27 30,34 Z" fill="' + color + '"/>';
+    } else if (kind === 'bun') {
+      back = '<circle cx="50" cy="9" r="9.5" fill="' + color + '"/>' +
+             '<path d="M25,50 C25,24 34,12 50,12 C66,12 75,24 75,50 L75,72 C73,52 67,42 60,38 L40,38 C33,42 27,52 25,72 Z" fill="' + color + '"/>';
+      front = '<path d="M30,34 C34,19 66,19 70,34 C64,27 55,25 50,25 C45,25 36,27 30,34 Z" fill="' + color + '"/>';
+    } else if (kind === 'short') {
+      back = '<path d="M26,48 C26,24 35,12 50,12 C65,12 74,24 74,48 L74,64 C72,48 66,40 58,38 L42,38 C34,40 28,48 26,64 Z" fill="' + color + '"/>';
+      front = '<path d="M31,33 C35,20 65,20 69,33 C63,27 55,25 50,25 C45,25 37,27 31,33 Z" fill="' + color + '"/>';
+    } else { /* boy */
+      back = '<path d="M26,46 C26,22 34,12 50,12 C66,12 74,22 74,46 C72,32 63,26 50,26 C37,26 28,32 26,46 Z" fill="' + color + '"/>';
+      front = '<path d="M30,33 C35,22 65,22 70,33 C64,27 57,25 50,25 C43,25 36,27 30,33 Z" fill="' + color + '"/>';
+    }
+    return back + front;
+  }
+
+  function portraitSVG(key) {
+    var c = CHARS[key] || { name: 'Friend', skin: '#F0C39B', hair: '#241F1C', style: 'bob', shirt: '#9CC9EC', bg: ['#EAF6FF', '#CFE9FA'] };
+    var id = 'g' + key.replace(/[^a-z]/g, '');
+    var cap = c.cap
+      ? '<path d="M31,25 L69,25 L64,15 L36,15 Z" fill="#fff" stroke="#D8E7EF" stroke-width="1.4" stroke-linejoin="round"/>'
+      : '';
+    var glassesSVG = key === 'ms. anna'
+      ? '<g stroke="#7A5B3A" stroke-width="1.7" fill="none"><circle cx="41.5" cy="45" r="7.6"/><circle cx="58.5" cy="45" r="7.6"/><path d="M49.1,45 L50.9,45"/><path d="M34,44 L30,43"/><path d="M66,44 L70,43"/></g>'
+      : '';
+    return '<svg viewBox="0 0 100 133" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">' +
+      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="' + c.bg[0] + '"/><stop offset="1" stop-color="' + c.bg[1] + '"/>' +
+      '</linearGradient></defs>' +
+      '<rect width="100" height="133" fill="url(#' + id + ')"/>' +
+      hairSVG(c.style, c.hair) +
+      '<path d="M13,133 C13,98 31,80 50,80 C69,80 87,98 87,133 Z" fill="' + c.shirt + '"/>' +
+      '<path d="M45,62 L55,62 L55,74 C55,78 45,78 45,74 Z" fill="' + c.skin + '"/>' +
+      '<rect x="44" y="60" width="12" height="10" rx="5" fill="' + c.skin + '"/>' +
+      '<circle cx="50" cy="45" r="21" fill="' + c.skin + '"/>' +
+      '<circle cx="29.5" cy="46" r="4.4" fill="' + c.skin + '"/><circle cx="70.5" cy="46" r="4.4" fill="' + c.skin + '"/>' +
+      '<ellipse cx="42" cy="45" rx="3.1" ry="3.6" fill="#2A211C"/><ellipse cx="58" cy="45" rx="3.1" ry="3.6" fill="#2A211C"/>' +
+      '<circle cx="43.2" cy="43.6" r="1" fill="#fff"/><circle cx="59.2" cy="43.6" r="1" fill="#fff"/>' +
+      '<path d="M36.5,36.5 Q42,33.4 47.5,36" stroke="#2A211C" stroke-width="1.7" fill="none" stroke-linecap="round"/>' +
+      '<path d="M52.5,36 Q58,33.4 63.5,36.5" stroke="#2A211C" stroke-width="1.7" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="35.5" cy="52" rx="4.4" ry="2.8" fill="#F49B9B" opacity=".55"/>' +
+      '<ellipse cx="64.5" cy="52" rx="4.4" ry="2.8" fill="#F49B9B" opacity=".55"/>' +
+      '<path d="M44.5,55 Q50,61.5 55.5,55" stroke="#A9503C" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+      cap + glassesSVG +
+      '</svg>';
+  }
+
+  var pip = { who: 'podi', mode: 'idle', painted: '' };
+
+  function pipEl() { return document.getElementById('dlgPip'); }
+
+  function charName(key) {
+    var c = CHARS[key];
+    return c ? c.name : (key ? key.replace(/\b\w/g, function (m) { return m.toUpperCase(); }) : 'Podi');
+  }
+
+  function pipSet(who, mode) {
+    var box = pipEl();
+    if (!box) return;
+    var key = speakerKey(who);
+    if (!CHARS[key]) {
+      /* 처음 보는 이름도 아이/어른 구분해 얼굴을 만들어 줍니다 */
+      var adult = ADULT_RE.test(key);
+      CHARS[key] = {
+        name: charName(key),
+        skin: adult ? '#F1C6A2' : '#F0C39B', hair: adult ? '#33261F' : '#241F1C',
+        style: adult ? 'bun' : 'bob', shirt: adult ? '#B7A8D8' : '#9CC9EC',
+        bg: adult ? ['#F6F1FF', '#E2D8FA'] : ['#EAF6FF', '#CFE9FA'], adult: adult
+      };
+    }
+    pip.who = key;
+    pip.mode = mode || 'idle';
+    box.setAttribute('data-mode', pip.mode);
+    box.setAttribute('data-who', key);
+    if (pip.painted !== key) {
+      var pic = box.querySelector('.pip-pic');
+      if (pic) {
+        pic.innerHTML = CHARS[key].photo
+          ? '<img src="assets/icon-192.png" alt="">'
+          : portraitSVG(key);
+      }
+      pip.painted = key;
+    }
+    var nm = box.querySelector('.pip-name');
+    if (nm) {
+      var n = charName(key);
+      nm.textContent = (pip.mode === 'speak' ? '🔴 ' : (pip.mode === 'listen' ? '🎙️ ' : '')) + n;
+    }
+  }
+  function pipSpeak(who) { pipSet(who, 'speak'); }
+  function pipListen() { pipSet('podi', 'listen'); }
+  function pipRest() {
+    /* 말이 끝나면: 아이가 말할 차례(마이크 켜짐)면 포디가 듣는 표정, 아니면 마지막 사람 그대로 */
+    var inDlg = !$('#view-dialogue').hidden;
+    if (!inDlg) return;
+    if (dlg.phase === 'ask' && voiceOn()) pipSet('podi', 'listen');
+    else pipSet(pip.who, 'idle');
   }
 
   /* ---------------------------------------------------------- 효과음 */
@@ -901,6 +1114,8 @@
     e.bar.classList.toggle('is-heard', !voice.listening && !!voice.heard && voice.state === 'heard');
     e.bar.classList.toggle('is-off', !voiceOn());
     e.bar.classList.toggle('no-sr', !voice.supported);
+    /* 마이크로 듣는 동안은 포디가 듣는 사람으로 */
+    if (voice.listening) pipSet('podi', 'listen');
     if (e.status) e.status.textContent = voiceStatusText();
     if (e.heard) e.heard.textContent = voice.listening ? voice.interim : (voice.state === 'heard' ? voice.heard : '');
     if (e.btn) {
@@ -1150,7 +1365,7 @@
       voice.state = 'idle';
       paintVoice();
       scheduleAdvance(1100);
-    });
+    }, turn.speaker);
   }
 
   function retryFromVoice(turn, v, heard) {
@@ -1176,7 +1391,7 @@
       paintVoice();
       /* 스피커 소리가 마이크에 잡히지 않게 잠깐 쉬었다가 다시 듣기 */
       if (voiceOn() && dlg.tries < 3) listenAfterSpeech();
-    });
+    }, 'podi');
   }
 
   /* ---------------------------------------------------------- 토스트 */
@@ -1214,7 +1429,7 @@
     if (l) l.hidden = true;
     document.body.classList.remove('locked');
     try { localStorage.setItem(LOCK_KEY, '1'); } catch (e) { /* 사생활 보호 모드 등 */ }
-    if (synth) { try { bestVoice = pickVoice() || bestVoice; } catch (e) { /* 무시 */ } }
+    if (synth) { try { refreshVoices(); } catch (e) { /* 무시 */ } }
   }
 
   function lockPress(k) {
@@ -1445,7 +1660,7 @@
     voice.state = 'wait';
     paintVoice();
     if (state.settings.auto === false) { afterNpcSpeech(); return; }
-    speak(turn.npc, afterNpcSpeech);
+    speak(turn.npc, afterNpcSpeech, turn.speaker);
   }
 
   function afterNpcSpeech() {
@@ -1478,7 +1693,7 @@
     var sp = el('button', 'speak-btn', '🔊');
     sp.type = 'button';
     sp.setAttribute('aria-label', '다시 듣기');
-    sp.addEventListener('click', function () { speak(turn.npc); });
+    sp.addEventListener('click', function () { speak(turn.npc, null, turn.speaker); });
     b.insertBefore(sp, b.querySelector('.body'));
     return b;
   }
@@ -1492,7 +1707,7 @@
     var sp = el('button', 'speak-btn', '🔊');
     sp.type = 'button';
     sp.setAttribute('aria-label', '다시 듣기');
-    sp.addEventListener('click', function () { speak(en); });
+    sp.addEventListener('click', function () { speak(en, null, 'podi'); });
     d.appendChild(sp);
     return d;
   }
@@ -1515,7 +1730,7 @@
         '<span class="speak-btn" role="button" aria-label="듣기">🔊</span>';
       b.querySelector('.speak-btn').addEventListener('click', function (ev) {
         ev.stopPropagation();
-        speak(ch.en);
+        speak(ch.en, null, 'podi');
       });
       b.addEventListener('click', function () { choose(turn, ch, false); });
       wrap.appendChild(b);
@@ -1566,7 +1781,7 @@
       var sp = el('button', 'speak-btn', '🔊');
       sp.type = 'button';
       sp.setAttribute('aria-label', '다시 듣기');
-      sp.addEventListener('click', function () { speak(dlg.reply); });
+      sp.addEventListener('click', function () { speak(dlg.reply, null, turn.speaker); });
       rep.insertBefore(sp, rep.querySelector('.body'));
       log.appendChild(rep);
 
@@ -1595,7 +1810,7 @@
       var listen = el('button', 'speak-btn', '🔊');
       listen.type = 'button';
       listen.setAttribute('aria-label', '좋은 표현 듣기');
-      listen.addEventListener('click', function () { speak(dlg.better); });
+      listen.addEventListener('click', function () { speak(dlg.better, null, 'podi'); });
       fb.querySelector('.fb-better').appendChild(listen);
       acts.appendChild(fb);
 
@@ -1639,6 +1854,12 @@
         acts.appendChild(tgl);
       }
     }
+
+    /* 지금 말하는 사람을 그림 위 작은 화상창(PiP)에 보여 줍니다 */
+    if (dlg.phase === 'ask' && voiceOn()) pipSet('podi', 'listen');  /* 아이가 말할 차례 */
+    else if (dlg.phase === 'ask') pipSet(turn.speaker, 'idle');
+    else if (dlg.phase === 'good') pipSet(turn.speaker, 'idle');
+    else pipSet('podi', 'idle');
 
     /* 마지막 말풍선이 보이게 (음성 바에 가리지 않게) */
     var panel = document.querySelector('.dlg-panel');
@@ -1692,8 +1913,8 @@
           voice.state = 'idle';
           paintVoice();
           scheduleAdvance(1100);
-        });
-      });
+        }, turn.speaker);
+      }, 'podi');
     } else {
       dlg.phase = 'retry';
       dlg.tip = ch.tip;
@@ -1710,7 +1931,7 @@
       dlg.showChoices = true;
       dlg.koForce = true;
       sfxSoft();
-      if (!forced) speak(ch.en);
+      if (!forced) speak(ch.en, null, 'podi');
       renderDialogue();
       paintVoice();
     }
@@ -1869,7 +2090,7 @@
       a.classList.add('matched'); b.classList.add('matched');
       match.sel = null; match.matched++;
       sfxGood();
-      for (var i = 0; i < phrases.length; i++) if (phrases[i].id === a.dataset.pid) speak(phrases[i].en);
+      for (var i = 0; i < phrases.length; i++) if (phrases[i].id === a.dataset.pid) speak(phrases[i].en, null, 'podi');
       $('#matchScore').textContent = match.matched + ' / ' + WEEK.matchPerRound;
       if (match.matched >= match.cards.length) finishRound();
     } else {
@@ -1965,7 +2186,7 @@
       b.type = 'button';
       b.innerHTML = '<span class="k">' + labels[i] + '</span><span class="t">' + esc(opt) + '</span>' +
         '<span class="speak-btn" role="button" aria-label="듣기">🔊</span>';
-      b.querySelector('.speak-btn').addEventListener('click', function (ev) { ev.stopPropagation(); speak(opt); });
+      b.querySelector('.speak-btn').addEventListener('click', function (ev) { ev.stopPropagation(); speak(opt, null, 'podi'); });
       b.addEventListener('click', function () { answerQuiz(b, i, q); });
       box.appendChild(b);
     });
@@ -1977,7 +2198,7 @@
       quiz.locked = true;
       node.classList.add('right');
       sfxGood();
-      speak(q.options[q.answer]);
+      speak(q.options[q.answer], null, 'podi');
       var fb = $('#quizFeedback');
       fb.hidden = false;
       fb.className = 'quiz-feedback ok';
@@ -2116,9 +2337,17 @@
 
   /* ---------------------------------------------------------- 설정 버튼 */
   function syncSettings() {
-    var ko = $('#btnKo'), slow = $('#btnSlow'), mic = $('#btnVoice');
+    var ko = $('#btnKo'), speedBtn = $('#btnSlow'), mic = $('#btnVoice');
     ko.setAttribute('aria-pressed', state.settings.ko ? 'true' : 'false');
-    slow.setAttribute('aria-pressed', state.settings.slow ? 'true' : 'false');
+    if (speedBtn) {
+      var sp = speed(), nx = SPEEDS[(speedIndex() + 1) % SPEEDS.length];
+      speedBtn.innerHTML = '<span class="chip-ico" aria-hidden="true">' + sp.icon + '</span>' + sp.label;
+      speedBtn.setAttribute('data-speed', sp.id);
+      speedBtn.setAttribute('aria-label', '말하기 속도 ' + sp.label + ' · 누르면 ' + nx.label);
+      speedBtn.setAttribute('title', '말하기 속도 ' + sp.label + ' (누르면 ' + nx.label + ')');
+      /* 보통이 아닐 때만 단추를 파랗게 칠해 지금 상태가 눈에 띄게 */
+      speedBtn.setAttribute('aria-pressed', sp.id === 'normal' ? 'false' : 'true');
+    }
     if (mic) mic.setAttribute('aria-pressed', voiceOn() ? 'true' : 'false');
     document.body.classList.toggle('no-ko', !state.settings.ko);
   }
@@ -2142,7 +2371,10 @@
       if (!$('#view-home').hidden) renderHome();
     });
     $('#btnSlow').addEventListener('click', function () {
-      state.settings.slow = !state.settings.slow; save(); syncSettings(); toast(state.settings.slow ? '천천히 읽어 줄게요 🐢' : '보통 속도로 읽어요');
+      var sp = nextSpeed();
+      save(); syncSettings();
+      toast(sp.toast);
+      sfxSoft();
     });
     $('#btnBack').addEventListener('click', goBack);
 

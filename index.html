@@ -69,7 +69,7 @@
     <div class="top-actions">
       <button class="chip chip-mic" id="btnVoice" type="button" aria-pressed="true" title="마이크로 말하기" aria-label="마이크로 말하기 켜기/끄기">🎤</button>
       <button class="chip" id="btnKo" type="button" aria-pressed="true" title="한글 뜻 보기">한글</button>
-      <button class="chip" id="btnSlow" type="button" aria-pressed="false" title="천천히 읽기">천천히</button>
+      <button class="chip chip-speed" id="btnSlow" type="button" data-speed="normal" aria-pressed="false" title="말하기 속도 보통 (누르면 빠르게)" aria-label="말하기 속도 보통 · 누르면 빠르게"><span class="chip-ico" aria-hidden="true">🙂</span>보통</button>
     </div>
   </header>
 
@@ -127,6 +127,16 @@
       <div class="dlg-layout">
         <div class="dlg-media">
           <img id="dlgImg" alt="">
+
+          <!-- 지금 말하는 사람 (화상 통화처럼 작은 창) -->
+          <div class="pip" id="dlgPip" data-mode="idle" data-who="podi" aria-hidden="true">
+            <div class="pip-frame">
+              <div class="pip-pic"></div>
+              <div class="pip-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              <div class="pip-name">Podi</div>
+            </div>
+          </div>
+
           <div class="dlg-scene">
             <span class="dlg-place" id="dlgPlace"></span>
             <p id="dlgScene"></p>
