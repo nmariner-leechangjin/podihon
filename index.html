@@ -14,46 +14,7 @@
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="locked">
-
-<!-- ================= 잠금 화면 (4자리 PIN) =================
-     한 번 열면 이 기기(브라우저)에 기억돼서 다시 묻지 않아요. -->
-<div class="lock" id="lock">
-  <div class="lock-card" id="lockCard">
-    <div class="lock-head">
-      <img class="lock-icon" src="assets/icon-192.png" alt="">
-      <h2 class="lock-title">포디의 영어 퀘스트</h2>
-      <p class="lock-sub">4자리 숫자를 눌러 열어요</p>
-      <div class="lock-dots" id="lockDots"><i></i><i></i><i></i><i></i></div>
-      <p class="lock-msg" id="lockMsg" role="status" aria-live="polite"></p>
-    </div>
-    <div class="lock-pad" id="lockPad">
-      <button class="lk" type="button" data-k="1">1</button>
-      <button class="lk" type="button" data-k="2">2</button>
-      <button class="lk" type="button" data-k="3">3</button>
-      <button class="lk" type="button" data-k="4">4</button>
-      <button class="lk" type="button" data-k="5">5</button>
-      <button class="lk" type="button" data-k="6">6</button>
-      <button class="lk" type="button" data-k="7">7</button>
-      <button class="lk" type="button" data-k="8">8</button>
-      <button class="lk" type="button" data-k="9">9</button>
-      <button class="lk ghost" type="button" tabindex="-1" aria-hidden="true">·</button>
-      <button class="lk" type="button" data-k="0">0</button>
-      <button class="lk del" type="button" data-k="del" aria-label="한 자리 지우기">⌫</button>
-    </div>
-  </div>
-</div>
-<script>
-/* 이미 열어 둔 기기면 잠금 화면을 건너뜁니다(깜빡임 방지) */
-(function () {
-  try {
-    if (localStorage.getItem('podi-unlocked-v1') === '1') {
-      document.getElementById('lock').hidden = true;
-      document.body.className = '';
-    }
-  } catch (e) { /* 저장소를 못 쓰면 잠금 화면을 그대로 둡니다 */ }
-})();
-</script>
+<body>
 
 <div id="app">
 

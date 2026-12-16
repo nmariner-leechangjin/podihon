@@ -608,49 +608,7 @@ small{font-weight:600;}
   animation:fall linear forwards;}
 @keyframes fall{to{transform:translateY(110vh) rotate(620deg); opacity:.2;}}
 
-/* ---------------- LOCK (4자리 PIN) ---------------- */
-body.locked{overflow:hidden;}
-.lock{
-  position:fixed; inset:0; z-index:200;
-  display:flex; align-items:center; justify-content:center;
-  padding:calc(12px + env(safe-area-inset-top, 0px)) max(12px, var(--safe-r)) calc(12px + var(--safe-b)) max(12px, var(--safe-l));
-  background:
-    radial-gradient(900px 520px at 88% -10%, #FFE9C9 0%, rgba(255,233,201,0) 62%),
-    radial-gradient(760px 480px at -8% 6%, #D9F0FC 0%, rgba(217,240,252,0) 58%),
-    linear-gradient(180deg,#F2FAFF 0%, #FFFCF5 50%, #FFFFFF 100%);
-  background-attachment:fixed;
-  overflow:auto; -webkit-overflow-scrolling:touch;
-}
-.lock-card{
-  width:100%; max-width:340px; margin:auto; text-align:center;
-  background:rgba(255,255,255,.94); border:2px solid var(--line); border-radius:24px;
-  padding:clamp(16px,3vw,26px) clamp(14px,3vw,22px); box-shadow:var(--shadow-lg);
-}
-.lock-icon{width:52px; height:52px; border-radius:16px; margin:0 auto 10px; box-shadow:0 4px 12px rgba(46,110,150,.22);}
-.lock-title{font-size:clamp(17px,2.4vw,20px); font-weight:900; letter-spacing:-.4px; line-height:1.25;}
-.lock-sub{margin-top:4px; font-size:12.5px; font-weight:700; color:var(--ink-soft);}
-.lock-dots{display:flex; gap:12px; justify-content:center; margin:14px 0 2px;}
-.lock-dots i{
-  width:14px; height:14px; border-radius:50%; display:block;
-  border:2px solid #CFE8F8; background:#fff;
-  transition:transform .12s ease, background .15s, border-color .15s;
-}
-.lock-dots i.on{background:var(--sky); border-color:var(--sky); transform:scale(1.14);}
-.lock-pad{display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(8px,1.6vw,11px); margin-top:14px;}
-.lk{
-  min-height:clamp(46px,7.2vh,56px); border-radius:16px; border:2px solid var(--line); background:#fff;
-  font-size:clamp(19px,2.6vw,23px); font-weight:900; color:var(--ink);
-  display:flex; align-items:center; justify-content:center;
-  box-shadow:0 3px 10px rgba(46,110,150,.08);
-  transition:transform .1s ease, background .15s, border-color .15s;
-}
-.lk:active{transform:scale(.95); background:var(--sky-soft); border-color:#BFE0F5;}
-.lk.del{font-size:19px; color:var(--sky-deep); background:#F7FBFF;}
-.lk.ghost{visibility:hidden; pointer-events:none;}
-.lock-msg{margin-top:10px; min-height:18px; font-size:12.5px; font-weight:800; color:var(--coral);}
-.lock-card.shake{animation:shake .34s ease;}
-.lock-card.opening{animation:fade .18s ease;}
-
+/* ---------------- 한글 뜻 ---------------- */
 /* 한글 뜻 숨기기 */
 .no-ko .ko{display:none !important;}
 /* 도와주는 보기의 한글 뜻은 위 한글 단추를 꺼 두어도 꼭 보여 줍니다 */
@@ -689,22 +647,6 @@ body.locked{overflow:hidden;}
   .chip-speed .chip-ico{font-size:11px;}
   .icon-btn{width:36px; height:36px;}
   .topbar{gap:8px;}
-}
-
-/* 높이가 짧은 가로 화면(폰 가로 등): 잠금 화면을 좌우 2단으로 */
-@media (orientation:landscape) and (max-height:560px){
-  .lock-card{
-    max-width:560px; text-align:left;
-    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
-    gap:clamp(10px,2vw,20px); align-items:center;
-    padding:clamp(12px,2vw,18px);
-  }
-  .lock-icon{display:none;}
-  .lock-dots{justify-content:flex-start; margin:8px 0 0; gap:10px;}
-  .lock-dots i{width:12px; height:12px;}
-  .lock-pad{margin-top:0; gap:8px;}
-  .lk{min-height:44px; font-size:19px; border-radius:13px;}
-  .lock-msg{margin-top:6px; min-height:16px; font-size:11.5px;}
 }
 
 /* 높이가 짧은 가로 화면(폰 가로 등): 대화 칸을 조밀하게 */

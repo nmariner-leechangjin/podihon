@@ -1404,91 +1404,6 @@
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
   }
 
-  /* ---------------------------------------------------------- 잠금 (4자리 PIN) */
-  /* 아이 손에 들어가기 전에 한 번 막아 두는 가벼운 잠금입니다.
-     앱 파일을 열면 숫자가 보이므로 비밀번호 보안이 아니라 '잠깐 막이'입니다. */
-  var LOCK_KEY = 'podi-unlocked-v1';
-  var PIN = '2027';
-  var lockBuf = '';
-
-  function lockOpenedOnThisDevice() {
-    try { return localStorage.getItem(LOCK_KEY) === '1'; } catch (e) { return false; }
-  }
-  function lockPaintDots() {
-    var dots = document.querySelectorAll('#lockDots i');
-    for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i < lockBuf.length);
-  }
-  function lockSay(text) {
-    var m = $('#lockMsg');
-    if (m) m.textContent = text || '';
-  }
-  function lockClear() { lockBuf = ''; lockPaintDots(); }
-
-  function lockClose() {
-    var l = $('#lock');
-    if (l) l.hidden = true;
-    document.body.classList.remove('locked');
-    try { localStorage.setItem(LOCK_KEY, '1'); } catch (e) { /* 사생활 보호 모드 등 */ }
-    if (synth) { try { refreshVoices(); } catch (e) { /* 무시 */ } }
-  }
-
-  function lockPress(k) {
-    var l = $('#lock');
-    if (!l || l.hidden) return;
-    if (k === 'del') { lockBuf = lockBuf.slice(0, -1); lockPaintDots(); lockSay(''); return; }
-    if (!/^[0-9]$/.test(k) || lockBuf.length >= 4) return;
-    lockBuf += k;
-    lockPaintDots();
-    lockSay('');
-    if (lockBuf.length < 4) { sfxSoft(); return; }
-    if (lockBuf === PIN) {
-      sfxGood();
-      var card = $('#lockCard');
-      if (card) card.classList.add('opening');
-      setTimeout(lockClose, 150);
-    } else {
-      sfxSoft();
-      setTimeout(function () {
-        var c = $('#lockCard');
-        if (c) {
-          c.classList.remove('shake');
-          void c.offsetWidth;
-          c.classList.add('shake');
-        }
-        lockSay('다시 한 번 눌러 볼까요?');
-        lockClear();
-      }, 120);
-    }
-  }
-
-  function initLock() {
-    var l = $('#lock');
-    if (!l) return;
-    if (lockOpenedOnThisDevice()) {
-      l.hidden = true;
-      document.body.classList.remove('locked');
-      return;
-    }
-    l.hidden = false;
-    document.body.classList.add('locked');
-    lockClear();
-    lockSay('');
-
-    var pad = $('#lockPad');
-    if (pad) {
-      pad.addEventListener('click', function (ev) {
-        var b = ev.target && ev.target.closest ? ev.target.closest('.lk') : null;
-        if (!b || !b.dataset || !b.dataset.k) return;
-        lockPress(b.dataset.k);
-      });
-    }
-    document.addEventListener('keydown', function (ev) {
-      if (!$('#lock') || $('#lock').hidden) return;
-      if (/^[0-9]$/.test(ev.key)) { lockPress(ev.key); ev.preventDefault(); }
-      else if (ev.key === 'Backspace') { lockPress('del'); ev.preventDefault(); }
-    });
-  }
-
   /* ---------------------------------------------------------- 화면 전환 */
   var viewStack = ['home'];
   function show(name, push) {
@@ -2359,7 +2274,6 @@
       return;
     }
     touchDay();
-    initLock();
     syncSettings();
     renderHome();
     show('home', false);
