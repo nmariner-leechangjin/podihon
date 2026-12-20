@@ -1,6 +1,6 @@
-# 포디의 영어 퀘스트 · 태국 국제학교 (Week 1)
+# 포디의 영어 퀘스트 · 태국 국제학교 (Week 2)
 
-태국 국제학교 첫 주에 필요한 영어 대화를 **그림 + 고르기 게임**으로 익히는 웹앱입니다.
+태국 국제학교에서 필요한 영어 대화를 **그림 + 고르기 게임**으로 익히는 웹앱입니다(2026-12-20 현재 **2주차 「학교 구석구석」**이 열리고, 1주차 「첫날, 그리고 친구들」도 함께 들어 있습니다).
 서버가 필요 없는 정적 사이트라서, 폴더째 복사해도 그대로 열립니다(인터넷 없이도 동작).
 
 - 공개 주소(GitHub Pages): **https://nmariner-leechangjin.github.io/podihon/**
@@ -8,7 +8,7 @@
 
 ---
 
-## 1. 지금 들어 있는 것 (1주차)
+## 1. 지금 들어 있는 것 (2주차 · 1주차)
 
 | 활동 | 내용 |
 |---|---|
@@ -24,7 +24,14 @@
 - 영어 음성 읽기(Web Speech API) · **말하기 속도 3단계(🐢 느리게 · 🙂 보통 · ⚡ 빠르게)** — 위 단추를 누를 때마다 한 단계씩 바뀌고 기기에 기억됩니다 · 한글 뜻 켜기/끄기.
 - 진행 상황은 브라우저 `localStorage`에 **주차별로 따로** 저장됩니다(2주차를 추가해도 1주차 기록 유지).
 
-### 스테이지
+### 스테이지 — 2주차 「학교 구석구석」 (기본 열림)
+1. **매점에서 간식 사기** — 매점 · 주문·값·계산 (`assets/week2-stage1.jpg`)
+2. **체육 시간, 패스!** — 체육관 · 차례·패스·칭찬·친구 돌보기 (`assets/week2-stage2.jpg`)
+3. **도서관에서 책 빌리기** — 도서관 · 책 찾기·대출·반납일·조용히 (`assets/week2-stage3.jpg`)
+4. **방과후 미술 동아리** — 미술실 · 가입·좋아하는 것·같이 하기 (`assets/week2-stage4.jpg`)
+5. **현장학습 날, 박물관** — 박물관 · 시간 확인·사진 허락·길 묻기 (`assets/week2-stage5.jpg`)
+
+### 스테이지 — 1주차 「첫날, 그리고 친구들」
 1. **첫날, 자기소개** — 교실 · 이름/출신/나이 말하기 (`assets/stage1.jpg`)
 2. **쉬는 시간, 같이 놀래?** — 놀이터 · `Can I join you?`, 다친 친구 돌보기 (`assets/stage2.jpg`)
 3. **선생님께 물어보기** — `I didn't catch that.`, 화장실·연필 빌리기 (`assets/stage3.jpg`)
@@ -67,10 +74,12 @@ podihon/
 ├── weeks/
 │   ├── index.js        주차 목록 (여기에 한 줄 추가)
 │   ├── index.json      같은 내용의 데이터 사본(문서용)
-│   └── week1.js        1주차 전체 내용 (대화·표현·퀴즈·배지)
+│   ├── week1.js        1주차 전체 내용 (대화·표현·퀴즈·배지)
+│   └── week2.js        2주차 전체 내용 (학교 구석구석)
 └── assets/
     ├── icon-192.png · icon-512.png   앱 아이콘
-    └── stage1~5.jpg                  스테이지 그림
+    ├── stage1~5.jpg                  1주차 스테이지 그림
+    └── week2-stage1~5.jpg            2주차 스테이지 그림
 ```
 
 ---
@@ -84,14 +93,15 @@ podihon/
 
 ---
 
-## 5. 2주차 추가하는 방법
+## 5. 새 주차 추가하는 방법
 
-1. `weeks/week2.js` 를 만들고 `window.PODI_WEEKS['week2'] = { ... }` (week1.js와 같은 구조)
-2. `weeks/index.js` 배열 맨 앞에 `{ id:'week2', label:'2주차', file:'weeks/week2.js' }` 추가
-3. `index.html` 에 `<script src="weeks/week2.js"></script>` 한 줄 추가
-4. (배포 중이면) `sw.js` 의 `ASSETS` 에 `./weeks/week2.js` 추가
+1. `weeks/week{N}.js` 를 만들고 `window.PODI_WEEKS['week{N}'] = { ... }` (week1.js·week2.js와 같은 구조)
+2. `weeks/index.js` 배열 맨 앞에 `{ id:'week{N}', label:'{N}주차', file:'weeks/week{N}.js' }` 추가
+3. `index.html` 에 `<script src="weeks/week{N}.js"></script>` 한 줄 추가
+4. (배포 중이면) `sw.js` 의 `ASSETS` 에 `./weeks/week{N}.js` 와 새 그림을 추가하고 `CACHE` 이름을 올리기
+5. `weeks/index.json` 의 `current` 와 `weeks` 배열도 함께 갱신
 
-1주차 진행 기록은 `podi-quest-state-v1` 키 안에 `weeks.week1` 로 따로 저장되므로 그대로 남습니다.
+진행 기록은 `podi-quest-state-v1` 키 안에 `weeks.week1`, `weeks.week2` 처럼 주차별로 따로 저장되므로 이전 주차 기록은 그대로 남습니다.
 
 ---
 

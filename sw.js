@@ -1,5 +1,5 @@
 /* 포디의 영어 퀘스트 · 서비스 워커 (오프라인에서도 열리게) */
-var CACHE = 'podi-quest-v5';
+var CACHE = 'podi-quest-v6';
 var ASSETS = [
   './',
   './index.html',
@@ -8,13 +8,19 @@ var ASSETS = [
   './manifest.json',
   './weeks/index.js',
   './weeks/week1.js',
+  './weeks/week2.js',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/stage1.jpg',
   './assets/stage2.jpg',
   './assets/stage3.jpg',
   './assets/stage4.jpg',
-  './assets/stage5.jpg'
+  './assets/stage5.jpg',
+  './assets/week2-stage1.jpg',
+  './assets/week2-stage2.jpg',
+  './assets/week2-stage3.jpg',
+  './assets/week2-stage4.jpg',
+  './assets/week2-stage5.jpg'
 ];
 
 self.addEventListener('install', function (e) {

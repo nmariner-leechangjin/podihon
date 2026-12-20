@@ -1,6 +1,16 @@
 {
-  "current": "week1",
+  "current": "week2",
   "weeks": [
+    {
+      "id": "week2",
+      "label": "2주차",
+      "title": "학교 구석구석",
+      "titleEn": "Around the School",
+      "file": "weeks/week2.js",
+      "stages": 5,
+      "phrases": 24,
+      "quiz": 10
+    },
     {
       "id": "week1",
       "label": "1주차",

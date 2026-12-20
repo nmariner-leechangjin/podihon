@@ -943,6 +943,158 @@
         { re: /\bi will be better\b|\bi will get better\b/ }
       ],
       tip: '"Thank you, Mali. See you tomorrow!"처럼 고마움과 인사를 함께 말해 봐요.'
+    },
+
+    /* ---------- 2주차: 학교 구석구석 (매점·체육·도서관·동아리·현장학습) ---------- */
+
+    /* 매점에서 주문하기 */
+    order: {
+      ok: [
+        { re: /\b(?:can|could|may) i (?:have|get|buy|order)\b/, ko: function () { return '주문할게요.'; } },
+        { re: /\bi (?:would|'d) like\b/, ko: function () { return '주문할게요.'; } },
+        { re: /\bi want (?:a |an |some )?(?:banana|milk|sandwich|snack|juice|water|bread|cookie|chocolate|fruit)/ }
+      ],
+      bad: [
+        { re: /^(?:banana milk|sandwich|snack|juice|milk|bread|banana|fruit)$/, tip: '단어 하나보다 문장으로! "Can I have a banana milk, please?"라고 말해 보세요.', better: 'Can I have a banana milk, please?' }
+      ],
+      tip: '주문할 때는 "Can I have ~, please?"라고 말해요.'
+    },
+
+    /* 값 묻기 */
+    price: {
+      ok: [
+        { re: /\bhow much (?:is|are|does|do)\b/, ko: function () { return '얼마예요?'; } },
+        { re: /\b(?:it is|it\'s|that is|that\'s|they are|they\'re)\s+\w+\s+baht\b/ },
+        { re: /\b\d+ baht\b|\b(?:ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred) baht\b/ }
+      ],
+      bad: [
+        { re: /\bhow much (?:money|cost)\b/, tip: '"How much money?"도 뜻은 통하지만, "How much is it?"이 가장 자연스러워요.', better: 'How much is it?' },
+        { re: /\bit is how much\b|\bhow much it is\b/, tip: '영어에서는 의문사를 맨 앞에! "How much is it?"이에요.', better: 'How much is it?' }
+      ],
+      tip: '값을 물을 때는 "How much is it?"이라고 말해요.'
+    },
+
+    /* 돈 내기 */
+    pay: {
+      ok: [
+        { re: /\bhere (?:you are|you go|it is|is)\b/ },
+        { re: /\bi have (?:\d+|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred)\b/ }
+      ],
+      bad: [
+        { re: /^(?:money|fifty|50|50 baht|fifty baht)$/, tip: '숫자나 단어만 말하지 말고 "Here you are. I have 50 baht."처럼 문장으로 말해요.', better: 'Here you are. I have 50 baht.' }
+      ],
+      tip: '물건을 건넬 때는 "Here you are. I have 50 baht."라고 말해요.'
+    },
+
+    /* 누구 차례인지 */
+    turn: {
+      ok: [
+        { re: /\b(?:it is|it\'s|that is) (?:my|our) turn\b/, ko: function () { return '내 차례예요.'; } },
+        { re: /\b(?:my|our) turn\b/, ko: function () { return '내 차례예요.'; } },
+        { re: /\bpass me the ball\b|\bplease pass\b/ }
+      ],
+      bad: [
+        { re: /^(?:me|i)$/, tip: '한 단어보다 "It\'s my turn!" 한 문장으로 말해 보세요.', better: "It's my turn!" }
+      ],
+      tip: '차례를 말할 때는 "It\'s my turn!"이라고 해요.'
+    },
+
+    /* 공 받기·패스 */
+    pass: {
+      ok: [
+        { re: /\b(?:pass|throw|give|kick) (?:it|me|the ball|him|her)\b/ },
+        { re: /\bto me\b/ },
+        { re: /\bhere it goes\b|\bhere comes the ball\b/ },
+        { re: /\bi am ready\b/ }
+      ],
+      bad: [
+        { re: /^(?:yes|ball|ready)$/, tip: '"Yes."만으로는 준비된 느낌이 부족해요. "Yes, I\'m ready! Pass it to me!"라고 말해요.', better: "Yes, I'm ready! Pass it to me!" }
+      ],
+      tip: '공을 받을 때는 "Yes, I\'m ready! Pass it to me!"라고 말해요.'
+    },
+
+    /* 친구 칭찬하기 */
+    cheer: {
+      ok: [
+        { re: /\b(?:good job|well done|nice shot|nice pass|great job|good game|way to go|you did it|so good|you are good)\b/ },
+        { re: /\b(?:great|awesome|amazing|wonderful|bravo|nice|cool)\b/ }
+      ],
+      tip: '친구가 잘했을 때는 "Good job! Nice shot!"이라고 칭찬해요.'
+    },
+
+    /* 장소·길 묻기 */
+    where: {
+      ok: [
+        { re: /\bwhere (?:is|are|can i find|do i find|should i go|are we going|do we go)\b/ }
+      ],
+      bad: [
+        { re: /^where\b.*\b(?:aquarium|room|book|books|museum)\s*$/, tip: '"Where is ~?"처럼 is를 꼭 넣어요.', better: 'Where is the aquarium room?' }
+      ],
+      tip: '길이나 장소를 물을 때는 "Where is ~?" 또는 "Where can I find ~?"라고 해요.'
+    },
+
+    /* 반납 날짜 */
+    due: {
+      ok: [
+        { re: /\bwhen is (?:it|this book|the book) due\b/ },
+        { re: /\bwhen (?:should|do|can) i (?:return|bring|give)\b/ },
+        { re: /\bdue\b/ }
+      ],
+      tip: '반납 날짜를 물을 때는 "When is it due?"라고 해요.'
+    },
+
+    /* 도서관에서 조용히 */
+    quiet: {
+      ok: [
+        { re: /\b(?:be|keep|should be) quiet\b/ },
+        { re: /^sh(?:h|ush)+$|^shh\b|\bshush\b/ },
+        { re: /\b(?:no talking|speak quietly|lower your voice)\b/ }
+      ],
+      tip: '도서관에서는 "Shh! We should be quiet."라고 작게 말해요.'
+    },
+
+    /* 몇 시인지 */
+    time: {
+      ok: [
+        { re: /\bwhat time (?:is it|is it now|should we meet|do we meet)\b/ },
+        { re: /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)\s*o'?clock\b/ },
+        { re: /\bmeet at\b|\bwe should meet\b/ }
+      ],
+      bad: [
+        { re: /\bwhat time now\b/, tip: '시간을 물을 때는 "What time is it?"이에요. is it을 꼭 넣어요.', better: 'What time is it?' }
+      ],
+      tip: '시간을 물을 때는 "What time is it?"이라고 해요.'
+    },
+
+    /* 사진 찍어도 되는지 */
+    photo: {
+      ok: [
+        { re: /\b(?:can|could|may) i (?:take|have|get) a (?:photo|picture|selfie)\b/ },
+        { re: /\btake a (?:photo|picture|selfie)\b/ }
+      ],
+      bad: [
+        { re: /^(?:camera|photo|picture)$/, tip: '"Can I take a picture?"처럼 문장으로 물어보세요.', better: 'Can I take a picture?' }
+      ],
+      tip: '사진을 찍어도 되는지 물을 때는 "Can I take a picture?"라고 해요.'
+    },
+
+    /* 제일 좋았던 것 */
+    favorite: {
+      ko: function (m) {
+        var t = String(m[1] || '').toLowerCase(), out = [];
+        if (/dinosaur/.test(t)) out.push('공룡');
+        if (/aquarium|fish/.test(t)) out.push('수족관');
+        if (/museum/.test(t)) out.push('박물관');
+        if (/robot/.test(t)) out.push('로봇');
+        if (/lunch|picnic/.test(t)) out.push('점심');
+        if (!out.length) return '그것을 정말 좋아했어요.';
+        return '나는 ' + out.map(function (w) { return josa(w, '을', '를'); }).join(', ') + ' 가장 좋아했어요.';
+      },
+      ok: [
+        { re: /\bmy favorite (?:part|thing|place) (?:is|was) (.+)/ },
+        { re: /^i (?:really )?(?:loved|liked|enjoyed|like|love) (.+)/ }
+      ],
+      tip: '좋았던 것을 말할 때는 "I loved ~!" 또는 "It was amazing!"이라고 해요.'
     }
   };
 
@@ -2239,7 +2391,7 @@
       setTimeout(function () {
         celebrate({
           stamp: 'WEEK ' + WEEK.number,
-          title: '1주차 완주! 🏅',
+          title: WEEK.number + '주차 완주! 🏅',
           desc: '대화 5개, 표현 24개, 상황 퀴즈 10개를 모두 끝냈어요. 여권에 큰 스탬프가 찍혔어요!',
           actions: [
             { label: '여권 보기 🛂', cls: 'btn-primary', fn: function () { closeCelebrate(); renderPassport(); show('passport'); } },
@@ -2270,7 +2422,7 @@
   /* ---------------------------------------------------------- 시작 */
   function init() {
     if (!WEEK) {
-      document.body.innerHTML = '<p style="padding:24px;font-weight:700">주차 데이터(weeks/week1.js)를 불러오지 못했어요. index.html과 같은 폴더 구조를 확인해 주세요.</p>';
+      document.body.innerHTML = '<p style="padding:24px;font-weight:700">주차 데이터(weeks/week*.js)를 불러오지 못했어요. index.html과 같은 폴더 구조를 확인해 주세요.</p>';
       return;
     }
     touchDay();
